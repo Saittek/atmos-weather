@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useWeather } from '../hooks/useWeather'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import { searchLocations, formatLocationLabel } from '../api/weather'
@@ -275,7 +275,7 @@ function SearchSheet({
 
 /* ---------- Page ---------- */
 
-type SheetKind = null | 'days' | 'search' | 'explore' | 'alerts'
+type SheetKind = null | 'days' | 'search' | 'alerts'
 
 export function HomePage() {
   const w = useWeather()
@@ -537,21 +537,6 @@ export function HomePage() {
           favorites={w.favorites}
           home={w.homeLocation}
         />
-      )}
-
-      {sheet === 'explore' && (
-        <Sheet title="Explore" onClose={() => setSheet(null)}>
-          <Link to="/radar" className="sx-row"><Icon.radar size={20} /><span>Radar</span></Link>
-          <Link to="/globe" className="sx-row"><Icon.globe /><span>Global globe</span></Link>
-          <Link to="/chase" className="sx-row"><Icon.bolt /><span>Storm chaser</span></Link>
-          <Link to="/stargaze" className="sx-row"><Icon.stars /><span>Stargazing</span></Link>
-          <Link to="/classic" className="sx-row"><Icon.layout /><span>Classic dashboard (all panels)</span></Link>
-          <p className="sx-label">Units</p>
-          <div className="sx-seg" role="group" aria-label="Temperature units">
-            <button type="button" aria-pressed={units === 'metric'} onClick={() => w.setUnits('metric')}>°C · km/h</button>
-            <button type="button" aria-pressed={units === 'imperial'} onClick={() => w.setUnits('imperial')}>°F · mph</button>
-          </div>
-        </Sheet>
       )}
 
       {sheet === 'alerts' && (
