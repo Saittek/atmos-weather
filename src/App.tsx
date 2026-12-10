@@ -92,8 +92,9 @@ export default function App() {
           <Route path="/explore" element={<ExplorePage />} />
           <Route path="/radar" element={<RadarPage living />} />
           <Route path="/radar-classic" element={<RadarPage />} />
-          <Route path="/globe" element={<GlobePage />} />
-          <Route path="/earth" element={<GlobePage />} />
+          <Route path="/globe" element={<GlobePage living />} />
+          <Route path="/globe-classic" element={<GlobePage />} />
+          <Route path="/earth" element={<GlobePage living />} />
           <Route path="/chase" element={<StormChaserPage living />} />
           <Route path="/chase-classic" element={<StormChaserPage />} />
           <Route path="/storm" element={<StormChaserPage living />} />

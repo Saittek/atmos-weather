@@ -1,0 +1,61 @@
+/* 3D globe in the living-sky style. Re-skins the existing globe chrome. */
+.gx-living { position: fixed; inset: 0; overflow: hidden; background: #02040c; }
+.gx-stage { position: absolute; inset: 0; }
+.gx-glass {
+  background: rgba(8, 14, 32, 0.62); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+
+.gx-top {
+  position: absolute; z-index: 20; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 12px; right: 12px;
+  display: flex; align-items: center; gap: 10px; pointer-events: none;
+}
+.gx-top > * { pointer-events: auto; }
+.gx-modes {
+  flex: 1; max-width: 460px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 4px; padding: 4px; border-radius: 16px;
+}
+.gx-modes button { min-height: 36px; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: rgba(255, 255, 255, 0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.gx-modes button[aria-selected='true'] { background: #fff; color: #0f172a; }
+
+/* Old chrome → glass, moved clear of the header and tab bar */
+.gx-living .globe-options { top: calc(env(safe-area-inset-top, 0px) + 72px) !important; right: 12px !important; left: auto !important; }
+.gx-living .globe-options-trigger {
+  min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; font-weight: 600; color: #fff;
+  background: rgba(8, 14, 32, 0.62) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none !important;
+}
+.gx-living .globe-options-menu,
+.gx-living .globe-eclipse-panel,
+.gx-living .globe-eclipse-popup,
+.gx-living .globe-mini-legend {
+  background: rgba(10, 16, 34, 0.82) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 18px !important; color: #fff; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4) !important;
+  -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+}
+.gx-living .globe-options-heading { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.75); }
+
+.gx-living .globe-controls {
+  left: 50% !important; right: auto !important; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px) !important;
+  width: min(560px, calc(100% - 24px)); padding: 12px 14px !important; border-radius: 22px !important;
+  background: rgba(8, 14, 32, 0.66) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: none !important;
+}
+.gx-living .globe-mini-legend,
+.gx-living .globe-eclipse-panel { bottom: calc(env(safe-area-inset-bottom, 0px) + 218px) !important; }
+.gx-living .globe-storm-dock { bottom: calc(env(safe-area-inset-bottom, 0px) + 218px) !important; }
+.gx-living .globe-storm-dock button {
+  min-height: 36px; border-radius: 18px; background: rgba(8, 14, 32, 0.66) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; color: #fff;
+}
+
+.gx-living .chip-btn {
+  min-height: 40px; border-radius: 20px; font-size: 14px; font-weight: 600; color: #fff; box-shadow: none !important;
+  background: rgba(255, 255, 255, 0.12) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+.gx-living .chip-btn.active, .gx-living .chip-btn.is-on, .gx-living .chip-btn[aria-pressed='true'] { background: #fff !important; color: #0f172a !important; }
+.gx-living .globe-play-btn { min-width: 48px; background: #fff !important; color: #0f172a !important; }
+.gx-living .globe-load-pill { top: calc(env(safe-area-inset-top, 0px) + 72px) !important; }
+.gx-living .maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top, 0px) + 120px); }
+.gx-living .maplibregl-ctrl-bottom-right,
+.gx-living .maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom, 0px) + 218px); }
