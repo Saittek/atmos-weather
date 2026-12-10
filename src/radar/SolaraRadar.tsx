@@ -63,6 +63,8 @@ export interface SolaraRadarProps {
   peek?: boolean
   /** 'living' = redesigned glass timeline + layers sheet (new home flow) */
   chrome?: 'classic' | 'living'
+  /** ISO-2 country of the place, used to pick the best regional radar */
+  countryCode?: string | null
 }
 
 type SpeedKey = 'slow' | 'normal' | 'fast'
@@ -568,6 +570,7 @@ export function SolaraRadar({
   homeLocation = null,
   peek = false,
   chrome = 'classic',
+  countryCode = null,
 }: SolaraRadarProps) {
   const living = chrome === 'living' && !peek
   void _units
@@ -603,7 +606,7 @@ export function SolaraRadar({
   const mlRef = useRef<MapLibreNS | null>(null)
 
   const [product, setProduct] = useState<RadarSourceId>(
-    () => initialSource ?? defaultSourceForLocation(lat, lon),
+    () => initialSource ?? defaultSourceForLocation(lat, lon, countryCode),
   )
   const [frames, setFrames] = useState<RadarFrame[]>([])
   const [frameIdx, setFrameIdx] = useState(0)
@@ -894,13 +897,14 @@ export function SolaraRadar({
         prev === 'global_loop' ||
         prev === 'mapbox_radar' ||
         prev === 'eccc_radar' ||
+        prev === 'eccc_snow' ||
         prev === 'us_nexrad_loop'
       ) {
-        return initialSource ?? defaultSourceForLocation(lat, lon)
+        return initialSource ?? defaultSourceForLocation(lat, lon, countryCode)
       }
       return prev
     })
-  }, [lat, lon, initialSource])
+  }, [lat, lon, initialSource, countryCode])
 
   const reload = useCallback(async () => {
     setLoading(true)

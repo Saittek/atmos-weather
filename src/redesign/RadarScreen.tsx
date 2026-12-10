@@ -44,6 +44,7 @@ export function RadarScreen({
           pageMode
           homeLocation={homeLocation}
           chrome="living"
+          countryCode={place.country_code ?? null}
         />
       </Suspense>
       <TabBar active="radar" />
