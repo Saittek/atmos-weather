@@ -94,8 +94,8 @@ export function sceneFor(code: number, isDay: boolean): SceneKey {
 }
 
 /** Short human label for a code (used in the forecast lists). */
-export function shortLabel(code: number): string {
-  const s = sceneFor(code, true)
+export function shortLabel(code: number, isDay = true): string {
+  const s = sceneFor(code, isDay)
   return {
     clear: 'Sunny',
     partly: 'Partly sunny',

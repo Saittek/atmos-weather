@@ -20,6 +20,7 @@ import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
+import { DesktopHome, HourList } from './DesktopHome'
 import './solara-home.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
@@ -275,7 +276,7 @@ function SearchSheet({
 
 /* ---------- Page ---------- */
 
-type SheetKind = null | 'days' | 'search' | 'alerts'
+type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours'
 
 export function HomePage() {
   const w = useWeather()
@@ -435,7 +436,30 @@ export function HomePage() {
               </button>
             )}
 
-            <section className="sx-hero" aria-label="Current conditions">
+            {weather && (
+              <div className="sx-desk">
+                <DesktopHome
+                  w={weather}
+                  units={units}
+                  code={view.code}
+                  isDay={view.isDay}
+                  label={view.label}
+                  hi={view.hi}
+                  lo={view.lo}
+                  headsUp={
+                    activeAlerts.length > 0
+                      ? { text: `${activeAlerts[0].event}${activeAlerts.length > 1 ? ` and ${activeAlerts.length - 1} more` : ''} · tap for details`, alert: true }
+                      : view.wet
+                        ? { text: `${view.wet.title}${view.wet.detail ? ` · ${view.wet.detail}` : ''}`, alert: false }
+                        : null
+                  }
+                  onHeadsUp={() => setSheet('alerts')}
+                  onFullHours={() => setSheet('hours')}
+                />
+              </div>
+            )}
+
+            <section className="sx-hero sx-mob" aria-label="Current conditions">
               <div className="sx-temp">{t(view.temp, units)}°</div>
               <div className="sx-cond">{view.label}</div>
               <div className="sx-hilo">
@@ -444,7 +468,7 @@ export function HomePage() {
             </section>
 
             {activeAlerts.length > 0 ? (
-              <button type="button" className="sx-card sx-glass sx-alert" onClick={() => setSheet('alerts')}>
+              <button type="button" className="sx-card sx-glass sx-alert sx-mob" onClick={() => setSheet('alerts')}>
                 <Icon.warn />
                 <span>
                   <strong>{activeAlerts[0].event}</strong>
@@ -452,7 +476,7 @@ export function HomePage() {
                 </span>
               </button>
             ) : view.wet ? (
-              <div className="sx-card sx-glass sx-tip">
+              <div className="sx-card sx-glass sx-tip sx-mob">
                 <Icon.sparkle />
                 <p>
                   <strong>{view.wet.title}</strong>
@@ -461,7 +485,7 @@ export function HomePage() {
               </div>
             ) : null}
 
-            <section className="sx-card sx-glass sx-hours" aria-label="Next 24 hours">
+            <section className="sx-card sx-glass sx-hours sx-mob" aria-label="Next 24 hours">
               <div className="sx-hours-row">
                 {view.hours.map((h) => (
                   <div key={h.key} className="sx-hour">
@@ -474,7 +498,7 @@ export function HomePage() {
               </div>
             </section>
 
-            <section className="sx-tiles" aria-label="Details">
+            <section className="sx-tiles sx-mob" aria-label="Details">
               <div className="sx-tile sx-glass">
                 <span className="sx-tile-k">Wind</span>
                 <span className="sx-tile-v">{view.wind}</span>
@@ -516,7 +540,9 @@ export function HomePage() {
               <div className="sx-days-head">
                 <span className="sx-label">{view.days.length}-day forecast</span>
               </div>
-              <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+              <div className="sx-daygrid">
+                <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+              </div>
             </section>
           </>
         )}
@@ -527,6 +553,12 @@ export function HomePage() {
       {sheet === 'days' && view && (
         <Sheet title={`${view.days.length}-day forecast`} onClose={() => setSheet(null)}>
           <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+        </Sheet>
+      )}
+
+      {sheet === 'hours' && weather && (
+        <Sheet title="Next 72 hours" onClose={() => setSheet(null)}>
+          <HourList w={weather} units={units} />
         </Sheet>
       )}
 
