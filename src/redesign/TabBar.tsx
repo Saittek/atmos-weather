@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from './icons'
+import { SolaraLogo } from './SolaraLogo'
 
 export type HomeSheet = 'alerts'
 
@@ -21,6 +22,9 @@ export function TabBar({
   const open = (s: HomeSheet) => (onSheet ? onSheet(s) : nav('/', { state: { sheet: s } }))
   return (
     <nav className="sx-tabs" aria-label="Main">
+      <Link to="/" className="sx-brand" aria-label="Solara home">
+        <SolaraLogo size={30} />
+      </Link>
       <Link to="/" className={`sx-tab ${active === 'today' ? 'is-on' : ''}`} aria-current={active === 'today' ? 'page' : undefined}>
         <Icon.today />
         Today
