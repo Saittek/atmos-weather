@@ -20,6 +20,7 @@ import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
+import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
 import { DesktopHome, HourList } from './DesktopHome'
 import './solara-home.css'
@@ -366,6 +367,13 @@ export function HomePage() {
 
   // Drop the preview when the place changes
   useEffect(() => setPreview(null), [location?.latitude, location?.longitude])
+
+  // Tell the launch animation the first screen can be shown: weather is in,
+  // or there's nothing to wait for (an error, or no place chosen yet).
+  const nothingToWait = !location && !w.loading && !w.geoLoading
+  useEffect(() => {
+    if (view || w.error || nothingToWait) markAppReady()
+  }, [view, w.error, nothingToWait])
 
   const scene: SceneKey = preview?.scene ?? view?.scene ?? 'cloudy'
   const placeName = location?.name ?? 'Solara'

@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { isNativeApp } from '../lib/native'
+import { isAppReady, markAppReady, onAppReady } from './appReady'
 import './solara-intro.css'
 
 const SEEN_KEY = 'solara-intro-seen'
 const TOTAL_MS = 3200
 const REDUCED_MS = 700
+/** Longest we'll hold the finished logo waiting for the weather */
+const MAX_WAIT_MS = 9000
 
 /** Play on every cold start of the app; once per browser session on the website. */
 function shouldPlay(): boolean {
@@ -23,7 +26,9 @@ function shouldPlay(): boolean {
 /**
  * Launch animation: twilight sky, the sun rises over the hills, the moon slides
  * across it, the corona bursts with a diamond-ring flash, "Solara" fades in,
- * then everything dissolves into the app. Tap anywhere to skip.
+ * then everything dissolves into the app. The weather loads underneath while it
+ * plays; if it isn't in yet, the finished logo holds (with a small status line)
+ * until it is. Tap anywhere to skip.
  */
 export function IntroSplash() {
   const [show, setShow] = useState(shouldPlay)
@@ -33,16 +38,43 @@ export function IntroSplash() {
     [],
   )
 
+  // Routes other than Today don't load weather up front, so nothing to wait for
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, '')
+    if (path !== '' && path !== '/index.html') markAppReady()
+  }, [])
+
+  const [animDone, setAnimDone] = useState(false)
+  const [waiting, setWaiting] = useState(false)
+
+  // 1) Let the animation finish
   useEffect(() => {
     if (!show) return
-    const total = reduced ? REDUCED_MS : TOTAL_MS
-    const t1 = window.setTimeout(() => setLeaving(true), total - 450)
-    const t2 = window.setTimeout(() => setShow(false), total)
+    const t = window.setTimeout(() => setAnimDone(true), (reduced ? REDUCED_MS : TOTAL_MS) - 450)
+    return () => window.clearTimeout(t)
+  }, [show, reduced])
+
+  // 2) Then leave as soon as the weather is ready (or after MAX_WAIT_MS)
+  useEffect(() => {
+    if (!show || !animDone) return
+    let t2 = 0
+    const leave = () => {
+      setLeaving(true)
+      t2 = window.setTimeout(() => setShow(false), 450)
+    }
+    if (isAppReady()) {
+      leave()
+      return () => window.clearTimeout(t2)
+    }
+    setWaiting(true)
+    const off = onAppReady(leave)
+    const cap = window.setTimeout(leave, MAX_WAIT_MS)
     return () => {
-      window.clearTimeout(t1)
+      off()
+      window.clearTimeout(cap)
       window.clearTimeout(t2)
     }
-  }, [show, reduced])
+  }, [show, animDone])
 
   const skip = () => {
     setLeaving(true)
@@ -99,6 +131,12 @@ export function IntroSplash() {
         <path d="M0 26c18-5 30-4 44 0s30 4 56-2V40H0z" fill="#04060E" />
         <path d="M14 27l-4 8h8zM14 22.5l-3.4 7h6.8zM14 18.8l-2.6 5.4h5.2zM82 25l-3.4 7h6.8zM82 21l-2.8 5.6h5.6zM82 17.8l-2.2 4.4h4.4zM89 27l-2.8 5.6h5.6zM89 24l-2.2 4.4h4.4z" fill="#04060E" />
       </svg>
+
+      {waiting && !leaving && (
+        <div className="intro-wait" role="status">
+          Getting your weather…
+        </div>
+      )}
 
       <div className="intro-word">
         {'Solara'.split('').map((ch, i) => (
