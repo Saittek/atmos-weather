@@ -56,8 +56,14 @@ export function StargazeCloudMap({ lat, lon, placeName }: Props) {
         className="sg-cloud-map-inner"
       >
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution="© OSM © CARTO"
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          attribution="&copy; Esri, HERE, Garmin, &copy; OSM"
+          maxNativeZoom={16}
+        />
+        <TileLayer
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+          maxNativeZoom={16}
+          zIndex={400}
         />
         {tile && (
           <TileLayer url={tile} opacity={0.72} zIndex={200} />

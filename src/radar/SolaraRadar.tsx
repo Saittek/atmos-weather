@@ -143,15 +143,19 @@ function waitForBox(el: HTMLElement, timeoutMs = 2000): Promise<void> {
   })
 }
 
-function expandCarto(url: string): string[] {
-  if (!url.includes('{s}')) return [url.replace('{r}', '')]
-  return ['a', 'b', 'c', 'd'].map((s) => url.replace('{s}', s).replace('{r}', ''))
+/**
+ * Key-free vector basemaps from OpenFreeMap (no account, no API key, commercial use OK).
+ * CARTO raster tiles now need an API key and show an "API KEY REQUIRED" watermark without one.
+ */
+const OPENFREEMAP_STYLES: Partial<Record<BasemapId, string>> = {
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+  street: 'https://tiles.openfreemap.org/styles/liberty',
 }
 
 function buildBasemapStyle(
   id: BasemapId,
   mapboxToken: string | null,
-): StyleSpecification {
+): StyleSpecification | string {
   if (mapboxToken && id === 'dark') {
     return {
       version: 8,
@@ -177,14 +181,17 @@ function buildBasemapStyle(
     }
   }
 
+  const vector = OPENFREEMAP_STYLES[id]
+  if (vector) return vector
+
   const catalog: Record<BasemapId, { tiles: string[]; attr: string }> = {
     dark: {
-      tiles: expandCarto('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'),
-      attr: '© OSM © CARTO',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+      attr: '© Esri, HERE, Garmin, © OSM',
     },
     street: {
-      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      attr: '© OpenStreetMap',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],
+      attr: '© Esri, HERE, Garmin, © OSM',
     },
     sat: {
       tiles: [
@@ -217,6 +224,11 @@ function buildBasemapStyle(
 }
 
 function radarBeforeId(map: MapLibreMap): string | undefined {
+  // On vector basemaps, slot the radar under the first map label so place names stay readable
+  const firstLabel = map
+    .getStyle()
+    ?.layers?.find((l) => l.type === 'symbol' && !l.id.startsWith('sr-') && !l.id.startsWith('place-') && !l.id.startsWith('home-'))?.id
+  if (firstLabel) return firstLabel
   if (map.getLayer('place-glow')) return 'place-glow'
   if (map.getLayer('place-dot')) return 'place-dot'
   if (map.getLayer('home-dot')) return 'home-dot'
