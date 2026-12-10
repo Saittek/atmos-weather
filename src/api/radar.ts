@@ -204,8 +204,34 @@ export function isCanadaRadarRegion(lat?: number, lon?: number): boolean {
   return false
 }
 
-/** Default product is Mapbox + radar (RainViewer loop on the Mapbox basemap). */
-export function defaultSourceForLocation(_lat?: number, _lon?: number): RadarSourceId {
+/** Rough contiguous-US box for "is this an Alaska/Hawaii/territory point?" checks */
+function inContiguousUs(lat: number, lon: number): boolean {
+  return lat >= 24 && lat <= 49.5 && lon >= -125 && lon <= -66
+}
+
+/**
+ * Best radar for a place:
+ * - Canada → Environment Canada (MSC GeoMet 1 km); snow composite Nov–Mar, rain otherwise
+ * - Contiguous US → NEXRAD national loop (Iowa State IEM)
+ * - Everywhere else → RainViewer worldwide composite
+ * `countryCode` (ISO-2 from geocoding) is used when known; otherwise lat/lon heuristics.
+ */
+export function defaultSourceForLocation(
+  lat?: number,
+  lon?: number,
+  countryCode?: string | null,
+  now: Date = new Date(),
+): RadarSourceId {
+  const canada: RadarSourceId = [10, 11, 0, 1, 2].includes(now.getMonth()) ? 'eccc_snow' : 'eccc_radar'
+  const cc = countryCode?.toUpperCase()
+  if (cc === 'CA') return canada
+  if (cc === 'US') return lat != null && lon != null && inContiguousUs(lat, lon) ? 'us_nexrad_loop' : 'mapbox_radar'
+  if (cc) return 'mapbox_radar'
+  if (lat == null || lon == null) return 'mapbox_radar'
+  // No country: mainland Canada north of the 49th first, then the US NEXRAD box
+  if (lat >= 49 && lat <= 72 && lon >= -141 && lon <= -52) return canada
+  if (isNexradMosaicRegion(lat, lon)) return 'us_nexrad_loop'
+  if (isCanadaRadarRegion(lat, lon)) return canada
   return 'mapbox_radar'
 }
 

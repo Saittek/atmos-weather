@@ -1,0 +1,606 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useWeather } from '../hooks/useWeather'
+import { usePullToRefresh } from '../hooks/usePullToRefresh'
+import { searchLocations, formatLocationLabel } from '../api/weather'
+import type { LocationResult, WeatherAlert, WeatherData } from '../api/types'
+import { filterActiveAlerts } from '../utils/activeAlerts'
+import { willIGetWet } from '../utils/wetSummary'
+import { effectiveWeatherCode, getWeatherInfo } from '../utils/weatherCodes'
+import {
+  convertTemp,
+  formatHour,
+  formatSpeed,
+  formatTime,
+  parseWeatherLocal,
+  type Units,
+} from '../utils/format'
+import { SkyBackground } from './SkyBackground'
+import { sceneFor, shortLabel, type SceneKey } from './scene'
+import { Icon, WxIcon } from './icons'
+import { FilledIcon, PopIcon } from './FilledIcon'
+import { TabBar } from './TabBar'
+import { DesktopHome, HourList } from './DesktopHome'
+import './solara-home.css'
+
+const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+const compass = (deg: number) => COMPASS[Math.round(((deg % 360) + 360) / 45) % 8]
+
+function aqiLabel(aqi: number) {
+  if (aqi <= 50) return 'Good'
+  if (aqi <= 100) return 'Moderate'
+  if (aqi <= 150) return 'Sensitive'
+  if (aqi <= 200) return 'Unhealthy'
+  return 'Very poor'
+}
+
+function minutesAgo(ts: number | null) {
+  if (!ts) return null
+  const m = Math.round((Date.now() - ts) / 60000)
+  if (m < 1) return 'Updated just now'
+  if (m < 60) return `Updated ${m} min ago`
+  return `Updated ${Math.round(m / 60)} h ago`
+}
+
+interface DayRow {
+  key: string
+  label: string
+  date: string
+  code: number
+  nightCode: number
+  hi: number
+  lo: number
+  pop: number
+}
+
+/** Most common hourly code overnight (6 PM – 6 AM); ties go to the more severe code. */
+function nightCodeFor(w: WeatherData, day: string, next: string | undefined, fallback: number): number {
+  const counts = new Map<number, number>()
+  w.hourly.time.forEach((iso, i) => {
+    const d = iso.slice(0, 10)
+    const hr = Number(iso.slice(11, 13))
+    if ((d === day && hr >= 18) || (next && d === next && hr < 6)) {
+      const c = w.hourly.weather_code[i]
+      counts.set(c, (counts.get(c) ?? 0) + 1)
+    }
+  })
+  let best = fallback
+  let bestN = 0
+  for (const [c, n] of counts) {
+    if (n > bestN || (n === bestN && c > best)) {
+      best = c
+      bestN = n
+    }
+  }
+  return best
+}
+
+function buildDays(w: WeatherData): DayRow[] {
+  const d = w.daily
+  return d.time.map((iso, i) => {
+    const noon = new Date(`${iso.slice(0, 10)}T12:00:00`)
+    return {
+      key: iso,
+      label: i === 0 ? 'Today' : noon.toLocaleDateString(undefined, { weekday: 'short' }),
+      date: noon.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      code: d.weather_code[i],
+      nightCode: nightCodeFor(w, iso.slice(0, 10), d.time[i + 1]?.slice(0, 10), d.weather_code[i]),
+      hi: d.temperature_2m_max[i],
+      lo: d.temperature_2m_min[i],
+      pop: d.precipitation_probability_max?.[i] ?? 0,
+    }
+  })
+}
+
+function nextSunEvent(w: WeatherData): { label: string; time: string } | null {
+  const now = Date.now()
+  const d = w.daily
+  for (let i = 0; i < Math.min(2, d.time.length); i++) {
+    for (const [label, arr] of [
+      ['Sunrise', d.sunrise],
+      ['Sunset', d.sunset],
+    ] as const) {
+      const iso = arr?.[i]
+      if (!iso) continue
+      if (parseWeatherLocal(iso, w.timezone) > now) return { label, time: formatTime(iso, w.timezone) }
+    }
+  }
+  return null
+}
+
+/* ---------- Forecast rows ---------- */
+
+function DayList({
+  rows,
+  units,
+  onPick,
+}: {
+  rows: DayRow[]
+  units: Units
+  onPick: (r: DayRow) => void
+}) {
+  return (
+    <>
+      {rows.map((r) => (
+        <button
+          key={r.key}
+          type="button"
+          className="sx-day"
+          onClick={() => onPick(r)}
+          aria-label={`${r.label} ${r.date}: ${shortLabel(r.code)}, high ${t(r.hi, units)}°. Night ${shortLabel(r.nightCode).toLowerCase()}, low ${t(r.lo, units)}°. ${Math.round(r.pop)}% chance of precipitation. Tap to preview the sky.`}
+        >
+          <span className="sx-day-when">
+            <span className="sx-day-name">{r.label}</span>
+            <span className="sx-day-date">{r.date}</span>
+          </span>
+          <span className="sx-day-temp">
+            <FilledIcon code={r.code} />
+            <span>{t(r.hi, units)}°</span>
+          </span>
+          <span className="sx-day-temp">
+            <FilledIcon code={r.nightCode} night />
+            <span>{t(r.lo, units)}°</span>
+          </span>
+          <span className="sx-day-pop">
+            <PopIcon />
+            {Math.round(r.pop)}%
+          </span>
+        </button>
+      ))}
+    </>
+  )
+}
+
+/* ---------- Bottom sheet ---------- */
+
+function Sheet({
+  title,
+  onClose,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="sx-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" className="sx-sheet-scrim" aria-label="Close" onClick={onClose} />
+      <div className="sx-sheet">
+        <div className="sx-sheet-head">
+          <h2>{title}</h2>
+          <button type="button" className="sx-round" aria-label={`Close ${title}`} onClick={onClose}>
+            <Icon.close />
+          </button>
+        </div>
+        <div className="sx-sheet-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- Search ---------- */
+
+function SearchSheet({
+  onClose,
+  onPick,
+  onLocate,
+  geoLoading,
+  favorites,
+  home,
+}: {
+  onClose: () => void
+  onPick: (l: LocationResult) => void
+  onLocate: () => void
+  geoLoading: boolean
+  favorites: LocationResult[]
+  home: LocationResult | null
+}) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<LocationResult[]>([])
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const req = useRef(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => inputRef.current?.focus(), [])
+  useEffect(() => {
+    if (!q.trim()) {
+      setResults([])
+      return
+    }
+    const id = ++req.current
+    const timer = window.setTimeout(async () => {
+      setBusy(true)
+      setFailed(false)
+      try {
+        const r = await searchLocations(q)
+        if (id === req.current) setResults(r)
+      } catch {
+        if (id === req.current) setFailed(true)
+      } finally {
+        if (id === req.current) setBusy(false)
+      }
+    }, 280)
+    return () => window.clearTimeout(timer)
+  }, [q])
+
+  const saved = [...(home ? [home] : []), ...favorites.filter((f) => f.id !== home?.id)]
+
+  return (
+    <Sheet title="Change location" onClose={onClose}>
+      <label className="sx-field">
+        <Icon.search size={18} />
+        <span className="sx-sr">Search for a city</span>
+        <input
+          ref={inputRef}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search a city or town"
+          autoComplete="off"
+          enterKeyHint="search"
+        />
+      </label>
+      <button type="button" className="sx-row" onClick={onLocate} disabled={geoLoading}>
+        <Icon.locate />
+        <span>{geoLoading ? 'Finding you…' : 'Use my current location'}</span>
+      </button>
+      {busy && <p className="sx-muted">Searching…</p>}
+      {failed && <p className="sx-muted">Search didn’t work. Check your connection and try again.</p>}
+      {results.map((r) => (
+        <button key={`${r.id}-${r.latitude}`} type="button" className="sx-row" onClick={() => onPick(r)}>
+          <Icon.pin />
+          <span>{formatLocationLabel(r)}</span>
+        </button>
+      ))}
+      {!q.trim() && saved.length > 0 && (
+        <>
+          <p className="sx-label">Saved places</p>
+          {saved.map((r) => (
+            <button key={`s-${r.id}-${r.latitude}`} type="button" className="sx-row" onClick={() => onPick(r)}>
+              <Icon.pin />
+              <span>{formatLocationLabel(r)}</span>
+            </button>
+          ))}
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+/* ---------- Page ---------- */
+
+type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours'
+
+export function HomePage() {
+  const w = useWeather()
+  const { weather, location, air, units } = w
+  const routerLoc = useLocation()
+  const nav = useNavigate()
+  const [sheet, setSheet] = useState<SheetKind>(
+    () => ((routerLoc.state as { sheet?: SheetKind } | null)?.sheet ?? null),
+  )
+  // Clear the one-shot request so a refresh doesn't reopen it
+  useEffect(() => {
+    if ((routerLoc.state as { sheet?: SheetKind } | null)?.sheet) nav('.', { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const [preview, setPreview] = useState<{ scene: SceneKey; label: string } | null>(null)
+  const [, tick] = useState(0)
+
+  // Keep "Updated x min ago" fresh
+  useEffect(() => {
+    const id = window.setInterval(() => tick((n) => n + 1), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const refresh = w.refresh
+  const pull = usePullToRefresh(
+    useCallback(async () => {
+      await Promise.resolve(refresh())
+    }, [refresh]),
+    sheet === null,
+  )
+
+  const activeAlerts: WeatherAlert[] = useMemo(() => filterActiveAlerts(w.alerts), [w.alerts])
+
+  const view = useMemo(() => {
+    if (!weather?.current) return null
+    const c = weather.current
+    const code = effectiveWeatherCode(c.weather_code, { air, humidity: c.relative_humidity_2m })
+    const isDay = c.is_day === 1
+    const days = buildDays(weather)
+
+    const now = Date.now()
+    const h = weather.hourly
+    let start = h.time.findIndex((iso) => parseWeatherLocal(iso, weather.timezone) > now - 3600_000)
+    if (start < 0) start = 0
+    const hours = h.time.slice(start, start + 24).map((iso, i) => ({
+      key: iso,
+      label: i === 0 ? 'Now' : formatHour(iso, weather.timezone),
+      code: h.weather_code[start + i],
+      isDay: h.is_day?.[start + i] === 1,
+      temp: i === 0 ? c.temperature_2m : h.temperature_2m[start + i],
+      pop: h.precipitation_probability?.[start + i] ?? 0,
+    }))
+
+    let wet: { title: string; detail: string } | null = null
+    try {
+      wet = willIGetWet(weather, units)
+    } catch {
+      wet = null
+    }
+
+    return {
+      code,
+      isDay,
+      scene: sceneFor(code, isDay),
+      label: getWeatherInfo(code, isDay).label,
+      temp: c.temperature_2m,
+      feels: c.apparent_temperature,
+      hi: days[0]?.hi ?? c.temperature_2m,
+      lo: days[0]?.lo ?? c.temperature_2m,
+      wind: formatSpeed(c.wind_speed_10m, units),
+      windDir: compass(c.wind_direction_10m),
+      gust: c.wind_gusts_10m,
+      aqi: air?.current?.us_aqi ?? null,
+      sun: nextSunEvent(weather),
+      days,
+      hours,
+      wet,
+    }
+  }, [weather, air, units])
+
+  const pickDay = (r: DayRow, i: number) => {
+    setSheet(null)
+    if (i === 0) setPreview(null)
+    else setPreview({ scene: sceneFor(r.code, true), label: r.label })
+  }
+
+  // Drop the preview when the place changes
+  useEffect(() => setPreview(null), [location?.latitude, location?.longitude])
+
+  const scene: SceneKey = preview?.scene ?? view?.scene ?? 'cloudy'
+  const placeName = location?.name ?? 'Solara'
+  const updated = minutesAgo(w.updatedAt)
+
+  return (
+    <div className="sx">
+      <SkyBackground scene={scene} />
+
+      {(pull.pulling || pull.refreshing) && (
+        <div className="sx-ptr" style={{ transform: `translate(-50%, ${pull.refreshing ? 12 : Math.max(0, pull.distance - 24)}px)` }}>
+          {pull.refreshing ? 'Refreshing…' : pull.progress >= 1 ? 'Release to refresh' : 'Pull to refresh'}
+        </div>
+      )}
+
+      <main className="sx-main" aria-busy={w.loading || w.refreshing ? true : undefined}>
+        <header className="sx-top">
+          <div>
+            <h1 className="sx-place">
+              <Icon.pin />
+              {placeName}
+            </h1>
+            <button type="button" className="sx-updated" onClick={() => void refresh()}>
+              {w.offline ? 'Offline · showing saved data' : w.refreshing ? 'Refreshing…' : updated ?? ' '}
+            </button>
+          </div>
+          <button type="button" className="sx-round sx-glass" aria-label="Change location" onClick={() => setSheet('search')}>
+            <Icon.search />
+          </button>
+        </header>
+
+        {!view && (
+          <section className="sx-empty">
+            {w.error ? (
+              <>
+                <p>{w.error}</p>
+                <div className="sx-empty-actions">
+                  <button type="button" className="sx-pill" onClick={() => { w.clearError(); void refresh() }}>
+                    Try again
+                  </button>
+                  <button type="button" className="sx-pill" onClick={() => setSheet('search')}>
+                    Search a place
+                  </button>
+                </div>
+              </>
+            ) : location || w.loading || w.geoLoading ? (
+              <p>Getting your weather…</p>
+            ) : (
+              <>
+                <p>Where are you? Share your location or search for a city.</p>
+                <div className="sx-empty-actions">
+                  <button type="button" className="sx-pill" onClick={w.requestMyLocation}>
+                    Use my location
+                  </button>
+                  <button type="button" className="sx-pill" onClick={() => setSheet('search')}>
+                    Search
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {view && (
+          <>
+            {preview && (
+              <button type="button" className="sx-preview sx-glass" onClick={() => setPreview(null)}>
+                Previewing {preview.label}’s sky · <strong>Back to now</strong>
+              </button>
+            )}
+
+            {weather && (
+              <div className="sx-desk">
+                <DesktopHome
+                  w={weather}
+                  units={units}
+                  code={view.code}
+                  isDay={view.isDay}
+                  label={view.label}
+                  hi={view.hi}
+                  lo={view.lo}
+                  headsUp={
+                    activeAlerts.length > 0
+                      ? { text: `${activeAlerts[0].event}${activeAlerts.length > 1 ? ` and ${activeAlerts.length - 1} more` : ''} · tap for details`, alert: true }
+                      : view.wet
+                        ? { text: `${view.wet.title}${view.wet.detail ? ` · ${view.wet.detail}` : ''}`, alert: false }
+                        : null
+                  }
+                  onHeadsUp={() => setSheet('alerts')}
+                  onFullHours={() => setSheet('hours')}
+                />
+              </div>
+            )}
+
+            <section className="sx-hero sx-mob" aria-label="Current conditions">
+              <div className="sx-temp">{t(view.temp, units)}°</div>
+              <div className="sx-cond">{view.label}</div>
+              <div className="sx-hilo">
+                H {t(view.hi, units)}° · L {t(view.lo, units)}° · Feels like {t(view.feels, units)}°
+              </div>
+            </section>
+
+            {activeAlerts.length > 0 ? (
+              <button type="button" className="sx-card sx-glass sx-alert sx-mob" onClick={() => setSheet('alerts')}>
+                <Icon.warn />
+                <span>
+                  <strong>{activeAlerts[0].event}</strong>
+                  {activeAlerts.length > 1 ? ` and ${activeAlerts.length - 1} more` : ''}. Tap for details.
+                </span>
+              </button>
+            ) : view.wet ? (
+              <div className="sx-card sx-glass sx-tip sx-mob">
+                <Icon.sparkle />
+                <p>
+                  <strong>{view.wet.title}</strong>
+                  {view.wet.detail ? ` ${view.wet.detail}` : ''}
+                </p>
+              </div>
+            ) : null}
+
+            <section className="sx-card sx-glass sx-hours sx-mob" aria-label="Next 24 hours">
+              <div className="sx-hours-row">
+                {view.hours.map((h) => (
+                  <div key={h.key} className="sx-hour">
+                    <span className="sx-hour-t">{h.label}</span>
+                    <WxIcon code={h.code} isDay={h.isDay} />
+                    <span className="sx-hour-pop">{h.pop >= 30 ? `${Math.round(h.pop)}%` : ' '}</span>
+                    <span className="sx-hour-temp">{t(h.temp, units)}°</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="sx-tiles sx-mob" aria-label="Details">
+              <div className="sx-tile sx-glass">
+                <span className="sx-tile-k">Wind</span>
+                <span className="sx-tile-v">{view.wind}</span>
+                <span className="sx-tile-s">
+                  {view.windDir}
+                  {view.gust > 0 ? ` · gusts ${formatSpeed(view.gust, units).split(' ')[0]}` : ''}
+                </span>
+              </div>
+              <div className="sx-tile sx-glass">
+                <span className="sx-tile-k">Air quality</span>
+                <span className="sx-tile-v">{view.aqi != null ? aqiLabel(view.aqi) : '—'}</span>
+                <span className="sx-tile-s">{view.aqi != null ? `AQI ${Math.round(view.aqi)}` : 'No data'}</span>
+              </div>
+              <div className="sx-tile sx-glass">
+                <span className="sx-tile-k">{view.sun?.label ?? 'Sun'}</span>
+                <span className="sx-tile-v">{view.sun?.time.replace(/\s?[AP]M$/i, '') ?? '—'}</span>
+                <span className="sx-tile-s">{view.sun?.time.match(/[AP]M$/i)?.[0] ?? ' '}</span>
+              </div>
+            </section>
+
+            <section className="sx-card sx-glass sx-days" aria-label="Forecast">
+              <div className="sx-days-head">
+                <span className="sx-label">{Math.min(4, view.days.length)}-day forecast</span>
+                {view.days.length > 4 && (
+                  <button type="button" className="sx-link" onClick={() => setSheet('days')}>
+                    Tap for {view.days.length} days <Icon.chevron />
+                  </button>
+                )}
+              </div>
+              <DayList
+                rows={view.days.slice(0, 4)}
+                units={units}
+                onPick={(r) => pickDay(r, view.days.indexOf(r))}
+              />
+            </section>
+
+            {/* Wide screens: the full forecast sits beside everything else */}
+            <section className="sx-card sx-glass sx-days-full" aria-label={`${view.days.length}-day forecast`}>
+              <div className="sx-days-head">
+                <span className="sx-label">{view.days.length}-day forecast</span>
+              </div>
+              <div className="sx-daygrid">
+                <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+
+      <TabBar active="today" alertCount={activeAlerts.length} onSheet={setSheet} />
+
+      {sheet === 'days' && view && (
+        <Sheet title={`${view.days.length}-day forecast`} onClose={() => setSheet(null)}>
+          <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+        </Sheet>
+      )}
+
+      {sheet === 'hours' && weather && (
+        <Sheet title="Next 72 hours" onClose={() => setSheet(null)}>
+          <HourList w={weather} units={units} />
+        </Sheet>
+      )}
+
+      {sheet === 'search' && (
+        <SearchSheet
+          onClose={() => setSheet(null)}
+          onPick={(l) => {
+            setSheet(null)
+            void w.loadForLocation(l)
+          }}
+          onLocate={() => {
+            setSheet(null)
+            w.requestMyLocation()
+          }}
+          geoLoading={w.geoLoading}
+          favorites={w.favorites}
+          home={w.homeLocation}
+        />
+      )}
+
+      {sheet === 'alerts' && (
+        <Sheet title="Alerts" onClose={() => setSheet(null)}>
+          {activeAlerts.length === 0 ? (
+            <p className="sx-muted">No active alerts for {placeName}.</p>
+          ) : (
+            activeAlerts.map((a) => (
+              <details key={a.id} className="sx-alert-item">
+                <summary>
+                  <Icon.warn />
+                  <span>
+                    <strong>{a.event}</strong>
+                    <small>{a.severity}{a.ends ? ` · until ${new Date(a.ends).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</small>
+                  </span>
+                </summary>
+                {a.headline && <p>{a.headline}</p>}
+                {a.description && <p className="sx-pre">{a.description}</p>}
+                {a.instruction && <p className="sx-pre"><strong>What to do:</strong> {a.instruction}</p>}
+              </details>
+            ))
+          )}
+        </Sheet>
+      )}
+    </div>
+  )
+}

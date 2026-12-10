@@ -91,15 +91,18 @@ const BASEMAPS: Record<BasemapId, BasemapDef> = {
   satellite: {
     id: 'satellite',
     label: 'Satellite',
+    // NASA Blue Marble via GIBS — free, no API key, light tiles from NASA's CDN.
+    // Native detail ends at zoom 8 (region level); MapLibre overzooms past that.
     tiles: [
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
     ],
     labels: [
-      'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
+      'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
+      'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
+      'https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
     ],
-    maxzoom: 14,
-    attribution: 'Imagery © Esri · Labels © CARTO',
+    maxzoom: 8,
+    attribution: 'Imagery © NASA Blue Marble (GIBS) · Labels © CARTO',
     sky: { sky: '#0c1a2e', horizon: '#1e3a5f', fog: '#071018' },
   },
   voyager: {
@@ -223,7 +226,7 @@ function buildStyle(basemap: BasemapDef) {
       tiles: basemap.labels,
       tileSize: 256,
       attribution: '© CARTO',
-      maxzoom: Math.min(basemap.maxzoom, 12),
+      maxzoom: 12,
     }
     layers.push({
       id: 'labels',
@@ -2045,7 +2048,7 @@ export function GlobalRadarGlobe({
           type: 'raster',
           tiles: def.labels,
           tileSize: 256,
-          maxzoom: Math.min(def.maxzoom, 12),
+          maxzoom: 12,
           attribution: '© CARTO',
         })
         map.addLayer({

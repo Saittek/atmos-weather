@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useState } from 'react'
 import { useI18n } from '../i18n/I18nProvider'
 import { ModePageShell } from '../components/ModePageShell'
 import { ErrorBoundary } from '../components/ErrorBoundary'
+import { GlobeShell } from '../redesign/GlobeShell'
 import {
   type GlobeMode,
   loadGlobePrefs,
@@ -23,7 +24,7 @@ const MODES: { id: GlobeMode; labelKey: string }[] = [
  * Full-screen Mission Earth — 3D globe with radar / storms / eclipses.
  * Route: /globe · /earth
  */
-export default function GlobePage() {
+export default function GlobePage({ living = false }: { living?: boolean } = {}) {
   const { te } = useI18n()
   const [mode, setMode] = useState<GlobeMode>(() => loadGlobePrefs().mode)
 
@@ -31,6 +32,21 @@ export default function GlobePage() {
     setMode(m)
     saveGlobePrefs({ mode: m })
   }, [])
+
+  if (living) {
+    return (
+      <GlobeShell
+        modes={MODES.map((m) => ({ id: m.id, label: te(m.labelKey as 'globe.modeRadar') }))}
+        mode={mode}
+        onMode={(m) => onMode(m as GlobeMode)}
+        loadingLabel={te('globe.loading')}
+      >
+        <ErrorBoundary compact label="Earth hit a problem">
+          <GlobalRadarGlobe missionMode={mode} onMissionModeChange={onMode} />
+        </ErrorBoundary>
+      </GlobeShell>
+    )
+  }
 
   return (
     <ModePageShell
