@@ -20,6 +20,7 @@ import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
+import { DayDetail } from './DayDetail'
 import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
 import { DesktopHome, HourList } from './DesktopHome'
@@ -278,7 +279,7 @@ function SearchSheet({
 
 /* ---------- Page ---------- */
 
-type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours'
+type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours' | 'day'
 
 export function HomePage() {
   const w = useWeather()
@@ -359,10 +360,18 @@ export function HomePage() {
     }
   }, [weather, air, units])
 
+  // Tapping a day opens its details and paints that day's sky behind them
+  const [dayIdx, setDayIdx] = useState<number | null>(null)
   const pickDay = (r: DayRow, i: number) => {
-    setSheet(null)
+    setDayIdx(i)
+    setSheet('day')
     if (i === 0) setPreview(null)
     else setPreview({ scene: sceneFor(r.code, true), label: r.label })
+  }
+  const closeDay = () => {
+    setSheet(null)
+    setDayIdx(null)
+    setPreview(null)
   }
 
   // Drop the preview when the place changes
@@ -563,6 +572,15 @@ export function HomePage() {
       {sheet === 'days' && view && (
         <Sheet title={`${view.days.length}-day forecast`} onClose={() => setSheet(null)}>
           <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+        </Sheet>
+      )}
+
+      {sheet === 'day' && weather && view && dayIdx != null && view.days[dayIdx] && (
+        <Sheet
+          title={dayIdx === 0 ? `Today · ${view.days[dayIdx].date}` : `${new Date(`${view.days[dayIdx].key.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })} · ${view.days[dayIdx].date}`}
+          onClose={closeDay}
+        >
+          <DayDetail w={weather} index={dayIdx} units={units} />
         </Sheet>
       )}
 
