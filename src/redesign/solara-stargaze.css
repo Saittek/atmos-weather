@@ -1,0 +1,88 @@
+/* Stargazing in the living-sky style. Re-skins the existing stargaze panels. */
+
+.sg-living.sg-page { background: transparent; min-height: 100dvh; }
+.sg-living.sg-red { background: #0b0000; }
+
+.sgx-head {
+  max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 8px;
+}
+.sgx-title { flex: 1; min-width: 0; }
+.sgx-title h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.sgx-title p { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--sx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sgx-red { height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; font-weight: 600; }
+.sgx-red.is-on { background: #7f1d1d; border-color: #ef4444; }
+.sgx-spin { animation: sgx-spin 0.9s linear infinite; }
+@keyframes sgx-spin { to { transform: rotate(360deg); } }
+
+/* The hero shows tonight's real moon, so drop the decorative one */
+.sg-living .sx-moon { display: none; }
+
+/* Section tabs — sticky segmented control */
+.sgx-tabs {
+  position: sticky; top: 0; z-index: 15; max-width: 688px; margin: 4px auto 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px;
+  border-radius: 16px; background: rgba(8, 14, 34, 0.7); border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  margin-left: max(16px, calc(50% - 344px)); margin-right: max(16px, calc(50% - 344px));
+}
+.sgx-tabs button { min-height: 40px; border-radius: 12px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
+.sgx-tabs button[aria-selected='true'] { background: #fff; color: #0f172a; }
+
+/* Only the chosen section's panels show */
+.sg-living[data-tab='tonight'] [data-sg-tab]:not([data-sg-tab='tonight']),
+.sg-living[data-tab='week'] [data-sg-tab]:not([data-sg-tab='week']),
+.sg-living[data-tab='sky'] [data-sg-tab]:not([data-sg-tab='sky']),
+.sg-living[data-tab='tools'] [data-sg-tab]:not([data-sg-tab='tools']) { display: none !important; }
+.sg-living .sg-footer-nav { display: none !important; }
+
+/* Layout */
+.sg-living .sg-main {
+  display: flex; flex-direction: column; gap: 12px; max-width: 720px;
+  padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 100px);
+}
+.sg-living .sg-main > * { order: 10; }
+.sg-living .sg-gono { order: 1; }
+.sg-living .sg-hero { order: 2; }
+.sg-living .sg-hours-panel { order: 3; }
+.sg-living .sg-factors { order: 4; }
+.sg-living .sg-darkness { order: 5; }
+.sg-living .sg-live-clouds { order: 6; }
+
+/* Glass panels */
+.sg-living .panel {
+  margin: 0; padding: 16px; border-radius: 20px; color: #fff;
+  background: rgba(8, 16, 38, 0.42); border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none;
+}
+.sg-living .panel-header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.sg-living .panel-header h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+.sg-living .panel-hint { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.sg-living .muted-center, .sg-living .sg-footnote { color: rgba(255, 255, 255, 0.72); }
+
+/* Go / no-go becomes a slim banner above the hero */
+.sg-living .sg-gono { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.sg-living .sg-gono-label { font-size: 18px; font-weight: 700; margin: 0; }
+.sg-living .sg-gono-detail { font-size: 14px; margin: 0; color: rgba(255, 255, 255, 0.85); }
+.sg-living section.panel.sg-gono.sg-go-go { background: rgba(6, 95, 70, 0.45); border-color: rgba(52, 211, 153, 0.5); }
+.sg-living section.panel.sg-gono.sg-go-maybe { background: rgba(120, 80, 10, 0.42); border-color: rgba(251, 191, 36, 0.5); }
+.sg-living section.panel.sg-gono.sg-go-nogo { background: rgba(110, 25, 35, 0.42); border-color: rgba(248, 113, 113, 0.45); }
+
+/* Hero */
+.sg-living .sg-hero { background: rgba(10, 18, 48, 0.5); border-color: rgba(165, 180, 252, 0.3); }
+.sg-living .sg-score-big { font-size: 64px; font-weight: 200; letter-spacing: -0.04em; line-height: 1; }
+.sg-living .sg-summary { font-size: 15px; line-height: 1.45; color: rgba(255, 255, 255, 0.9); }
+.sg-living .sg-best-window { border-radius: 14px; background: rgba(255, 255, 255, 0.08); padding: 10px 12px; }
+
+/* Buttons inside the old panels → pills */
+.sg-living .chip-btn, .sg-living .primary-btn {
+  min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; box-shadow: none;
+}
+.sg-living .chip-btn { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; }
+.sg-living .primary-btn { background: #fff; border: 0; color: #0f172a; }
+
+/* Red-light mode keeps the new layout but drops all non-red colour */
+.sg-living.sg-red .panel, .sg-living.sg-red .sgx-tabs, .sg-living.sg-red .sx-glass, .sg-living.sg-red .sx-tabs { background: rgba(40, 0, 0, 0.7); border-color: rgba(220, 38, 38, 0.35); }
+.sg-living.sg-red, .sg-living.sg-red * { color: #f87171 !important; }
+.sg-living.sg-red .sgx-tabs button[aria-selected='true'] { background: #7f1d1d; }

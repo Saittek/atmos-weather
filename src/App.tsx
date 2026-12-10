@@ -96,9 +96,10 @@ export default function App() {
           <Route path="/earth" element={<GlobePage />} />
           <Route path="/chase" element={<StormChaserPage />} />
           <Route path="/storm" element={<StormChaserPage />} />
-          <Route path="/stargaze" element={<StargazePage />} />
-          <Route path="/astro" element={<StargazePage />} />
-          <Route path="/stars" element={<StargazePage />} />
+          <Route path="/stargaze" element={<StargazePage living />} />
+          <Route path="/stargaze-classic" element={<StargazePage />} />
+          <Route path="/astro" element={<StargazePage living />} />
+          <Route path="/stars" element={<StargazePage living />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/forgot-password" element={<ResetPasswordPage />} />
           <Route path="/widget" element={<Navigate to="/" replace />} />
