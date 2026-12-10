@@ -150,6 +150,7 @@ p.sx-label { margin: 16px 4px 6px; }
 .sx-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.75); min-height: 52px; justify-content: center; }
 .sx-tab.is-on { color: #fff; font-weight: 600; }
 .sx-tab-ico { position: relative; display: inline-flex; }
+.sx-brand { display: none; }
 .sx-badge { position: absolute; top: -4px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ff7a45; color: #1b0d05; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 
 /* ---------- Sheets ---------- */
@@ -218,6 +219,8 @@ p.sx-label { margin: 16px 4px 6px; }
     grid-template-columns: repeat(4, auto); gap: 2px;
   }
   .sx-tab { flex-direction: row; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; }
+  .sx-tabs { grid-template-columns: auto repeat(4, auto); }
+  .sx-brand { display: inline-flex; align-items: center; padding: 0 14px 0 4px; margin-right: 4px; border-right: 1px solid rgba(255, 255, 255, 0.14); min-height: 40px; }
   .sx-tab.is-on { background: rgba(255, 255, 255, 0.16); }
   .sx-tab svg { width: 18px; height: 18px; }
 

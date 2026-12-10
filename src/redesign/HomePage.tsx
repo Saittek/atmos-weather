@@ -20,6 +20,7 @@ import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
+import { SolaraMark } from './SolaraLogo'
 import { DesktopHome, HourList } from './DesktopHome'
 import './solara-home.css'
 
@@ -398,6 +399,7 @@ export function HomePage() {
 
         {!view && (
           <section className="sx-empty">
+            <SolaraMark size={96} label="Solara" />
             {w.error ? (
               <>
                 <p>{w.error}</p>
