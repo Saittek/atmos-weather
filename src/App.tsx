@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { IntroSplash } from './redesign/IntroSplash'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 /* Legacy domain modules (split from App.css) → light residuals → redesign layers */
 import './App.css'
@@ -83,6 +84,7 @@ export default function App() {
   return (
     <>
       <ThemeSync />
+      <IntroSplash />
       <ScrollToTop />
       <AnalyticsRoute />
       <Suspense fallback={<RouteFallback />}>
