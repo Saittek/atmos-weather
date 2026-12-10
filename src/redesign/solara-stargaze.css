@@ -64,9 +64,9 @@
 .sg-living .sg-gono { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
 .sg-living .sg-gono-label { font-size: 18px; font-weight: 700; margin: 0; }
 .sg-living .sg-gono-detail { font-size: 14px; margin: 0; color: rgba(255, 255, 255, 0.85); }
-.sg-living section.panel.sg-gono.sg-go-go { background: rgba(6, 95, 70, 0.45); border-color: rgba(52, 211, 153, 0.5); }
-.sg-living section.panel.sg-gono.sg-go-maybe { background: rgba(120, 80, 10, 0.42); border-color: rgba(251, 191, 36, 0.5); }
-.sg-living section.panel.sg-gono.sg-go-nogo { background: rgba(110, 25, 35, 0.42); border-color: rgba(248, 113, 113, 0.45); }
+.sg-living section.panel.sg-gono.sg-go-go { background: rgba(10, 110, 75, 0.6) !important; border-color: rgba(52, 211, 153, 0.6) !important; }
+.sg-living section.panel.sg-gono.sg-go-maybe { background: rgba(130, 85, 10, 0.6) !important; border-color: rgba(251, 191, 36, 0.6) !important; }
+.sg-living section.panel.sg-gono.sg-go-nogo { background: rgba(120, 25, 35, 0.6) !important; border-color: rgba(248, 113, 113, 0.55) !important; }
 
 /* Hero */
 .sg-living .sg-hero { background: rgba(10, 18, 48, 0.5); border-color: rgba(165, 180, 252, 0.3); }
