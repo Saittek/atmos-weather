@@ -99,16 +99,92 @@ function MoonDisc({ phase }: { phase: number }) {
   )
 }
 
-function WindArt({ kmh }: { kmh: number }) {
+export type TreeSeason = 'christmas' | 'winter' | 'spring' | 'summer' | 'fall'
+
+/** Season for the wind tree. December is always Christmas; seasons flip south of the equator. */
+export function treeSeason(lat: number, date = new Date()): TreeSeason {
+  const m = date.getMonth() // 0 = Jan
+  if (m === 11) return 'christmas'
+  const north = lat >= 0
+  const winter = north ? [0, 1] : [5, 6, 7]
+  const spring = north ? [2, 3, 4] : [8, 9, 10]
+  const summer = north ? [5, 6, 7] : [0, 1]
+  if (winter.includes(m)) return 'winter'
+  if (spring.includes(m)) return 'spring'
+  if (summer.includes(m)) return 'summer'
+  return 'fall'
+}
+
+const PINE = 'M62 10l-12 18h6l-9 13h7l-10 13h36l-10-13h7l-9-13h6z'
+
+function SeasonTree({ season, snowGround }: { season: TreeSeason; snowGround: boolean }) {
+  const ground = snowGround ? '#EEF3FA' : season === 'fall' ? '#A0673A' : '#3F8F5A'
+  if (season === 'christmas' || season === 'winter') {
+    return (
+      <>
+        <ellipse cx="60" cy="61" rx="34" ry="3" fill={ground} />
+        <rect x="60" y="53" width="4" height="8" rx="1" fill="#8A5A3B" />
+        <g className="dk-sway-target">
+          <path d={PINE} fill={season === 'christmas' ? '#2F9E6B' : '#2E7D5B'} />
+          {season === 'winter' && (
+            <g fill="#F4F8FF">
+              <path d="M62 10l-5 7.5h10z" />
+              <path d="M50 28h24l-3 3h-18z" opacity="0.95" />
+              <path d="M47 41h30l-3 3h-24z" opacity="0.95" />
+              <path d="M44 54h36l-2 2h-32z" />
+            </g>
+          )}
+          {season === 'christmas' && (
+            <>
+              <path d="M51 24q11 6 22 1M48 37q14 7 28 1M45 50q17 7 34 0" fill="none" stroke="#F5C451" strokeWidth="1.2" opacity="0.8" />
+              <g>
+                {[
+                  [56, 24, '#E5484D'], [67, 29, '#5AA9F0'], [54, 36, '#F5C451'], [70, 40, '#E5484D'],
+                  [60, 44, '#5AA9F0'], [50, 49, '#F5C451'], [66, 51, '#E5484D'], [75, 50, '#F5C451'],
+                ].map(([x, y, c], i) => (
+                  <circle key={i} cx={x as number} cy={y as number} r="2.1" fill={c as string} className="dk-twinkle" style={{ animationDelay: `${(i * 0.37) % 1.6}s` }} />
+                ))}
+              </g>
+              <path d="M62 3.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#F5C451" className="dk-star" />
+            </>
+          )}
+        </g>
+      </>
+    )
+  }
+  const leaf = season === 'summer' ? ['#3DBA80', '#2F9E6B', '#47C98A'] : season === 'spring' ? ['#8EDC9B', '#6CCB84', '#A5E6AE'] : ['#F08A3C', '#D9534F', '#F5C451']
+  return (
+    <>
+      <ellipse cx="60" cy="61" rx="34" ry="3" fill={ground} />
+      <path d="M60 61V40l-5-6M64 61V38l5-5" stroke="#8A5A3B" strokeWidth="4" strokeLinecap="round" fill="none" />
+      <g className="dk-sway-target">
+        <circle cx="52" cy="32" r="10" fill={leaf[1]} />
+        <circle cx="72" cy="32" r="10" fill={leaf[1]} />
+        <circle cx="62" cy="24" r="14" fill={leaf[0]} />
+        <circle cx="62" cy="36" r="11" fill={leaf[2]} />
+        {season === 'spring' &&
+          [[55, 22], [68, 19], [60, 31], [73, 34], [50, 35], [65, 40]].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r="1.8" fill="#F9A8D4" />
+          ))}
+        {season === 'summer' && <circle cx="56" cy="19" r="4" fill="rgba(255,255,255,.18)" />}
+      </g>
+      {season === 'fall' &&
+        [0, 1, 2].map((i) => (
+          <path key={i} d="M0 0q3-3 6 0q-3 3-6 0z" fill={leaf[i]} className="dk-leaf" style={{ animationDelay: `${i * 1.1}s`, ['--lx' as string]: `${70 + i * 6}px`, ['--ly' as string]: `${26 + i * 5}px` }} />
+        ))}
+    </>
+  )
+}
+
+function WindArt({ kmh, lat, coldNow }: { kmh: number; lat: number; coldNow: boolean }) {
+  const season = treeSeason(lat)
   const sway = Math.min(14, 2 + kmh / 4)
   const dur = Math.max(0.9, 3.2 - kmh / 20)
+  const snowGround = season === 'winter' || (season === 'christmas' && (lat >= 0 || coldNow))
+  const label = { christmas: 'Christmas tree', winter: 'Snowy pine', spring: 'Spring tree', summer: 'Summer tree', fall: 'Autumn tree' }[season]
   return (
-    <svg width="96" height="64" viewBox="0 0 96 64" aria-hidden="true" className="dk-wind-art">
-      <g className="dk-sway" style={{ ['--sway' as string]: `${sway}deg`, animationDuration: `${dur}s` }}>
-        <path d="M62 10l-12 18h6l-9 13h7l-10 13h36l-10-13h7l-9-13h6z" fill="#2F9E6B" />
-        <path d="M62 10l-6 9h12z" fill="#3DBA80" />
-      </g>
-      <rect x="60" y="54" width="4" height="8" rx="1" fill="#8A5A3B" />
+    <svg width="96" height="66" viewBox="0 0 96 66" role="img" aria-label={`${label} swaying in the wind`} className={`dk-wind-art dk-season-${season}`} style={{ ['--sway' as string]: `${sway}deg`, ['--sway-dur' as string]: `${dur}s` }}>
+      <SeasonTree season={season} snowGround={snowGround} />
       <g stroke="rgba(255,255,255,.75)" strokeWidth="2" strokeLinecap="round" fill="none" className="dk-gusts" style={{ animationDuration: `${dur * 1.4}s` }}>
         <path d="M6 22h22a5 5 0 1 0-5-5" />
         <path d="M2 34h30" />
@@ -306,7 +382,7 @@ export function DesktopHome({
               {formatSpeed(c.wind_speed_10m, units)} <small>{compass(c.wind_direction_10m)}</small>
             </span>
             <div className="dk-art">
-              <WindArt kmh={c.wind_speed_10m} />
+              <WindArt kmh={c.wind_speed_10m} lat={w.latitude} coldNow={c.temperature_2m <= 1} />
             </div>
             <span className="dk-s">Gusts {formatSpeed(c.wind_gusts_10m, units)}</span>
           </div>
