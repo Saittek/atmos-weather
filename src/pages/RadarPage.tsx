@@ -5,6 +5,7 @@ import type { LocationResult } from '../api/types'
 import type { Units } from '../utils/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { ModePageShell } from '../components/ModePageShell'
+import { RadarScreen } from '../redesign/RadarScreen'
 
 const RadarMap = lazy(() =>
   import('../components/RadarMap').then((m) => ({ default: m.RadarMap })),
@@ -56,7 +57,7 @@ const FALLBACK: LocationResult = {
  * Full-viewport radar experience at /radar
  * Query: ?lat=&lon=&name=&units=
  */
-export default function RadarPage() {
+export default function RadarPage({ living = false }: { living?: boolean } = {}) {
   const { t } = useI18n()
   const [params] = useSearchParams()
   const stored = useMemo(() => readStoredPrefs(), [])
@@ -116,6 +117,10 @@ export default function RadarPage() {
     q.set('name', place.name)
     return `/?${q.toString()}`
   }, [place])
+
+  if (living) {
+    return <RadarScreen place={place} units={units} homeLocation={homeLocation} />
+  }
 
   return (
     <ModePageShell

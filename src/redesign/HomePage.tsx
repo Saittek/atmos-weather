@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useWeather } from '../hooks/useWeather'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import { searchLocations, formatLocationLabel } from '../api/weather'
@@ -19,6 +19,7 @@ import { SkyBackground } from './SkyBackground'
 import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
+import { TabBar } from './TabBar'
 import './solara-home.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
@@ -279,7 +280,16 @@ type SheetKind = null | 'days' | 'search' | 'explore' | 'alerts'
 export function HomePage() {
   const w = useWeather()
   const { weather, location, air, units } = w
-  const [sheet, setSheet] = useState<SheetKind>(null)
+  const routerLoc = useLocation()
+  const nav = useNavigate()
+  const [sheet, setSheet] = useState<SheetKind>(
+    () => ((routerLoc.state as { sheet?: SheetKind } | null)?.sheet ?? null),
+  )
+  // Clear the one-shot request so a refresh doesn't reopen it
+  useEffect(() => {
+    if ((routerLoc.state as { sheet?: SheetKind } | null)?.sheet) nav('.', { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [preview, setPreview] = useState<{ scene: SceneKey; label: string } | null>(null)
   const [, tick] = useState(0)
 
@@ -504,27 +514,7 @@ export function HomePage() {
         )}
       </main>
 
-      <nav className="sx-tabs" aria-label="Main">
-        <Link to="/" className="sx-tab is-on" aria-current="page">
-          <Icon.today />
-          Today
-        </Link>
-        <Link to="/radar" className="sx-tab">
-          <Icon.radar />
-          Radar
-        </Link>
-        <button type="button" className="sx-tab" onClick={() => setSheet('explore')}>
-          <Icon.explore />
-          Explore
-        </button>
-        <button type="button" className="sx-tab" onClick={() => setSheet('alerts')}>
-          <span className="sx-tab-ico">
-            <Icon.bell />
-            {activeAlerts.length > 0 && <span className="sx-badge">{activeAlerts.length}</span>}
-          </span>
-          Alerts
-        </button>
-      </nav>
+      <TabBar active="today" alertCount={activeAlerts.length} onSheet={setSheet} />
 
       {sheet === 'days' && view && (
         <Sheet title={`${view.days.length}-day forecast`} onClose={() => setSheet(null)}>

@@ -37,6 +37,7 @@ import type { Units } from '../utils/format'
 import { formatRadarTime } from '../utils/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { isConstrainedDevice } from '../utils/device'
+import { RadarChrome } from '../redesign/RadarChrome'
 
 export interface MapFocusRequest {
   lat: number
@@ -60,6 +61,8 @@ export interface SolaraRadarProps {
   homeLocation?: LocationResult | null
   /** Compact looping map with no chrome — home peek */
   peek?: boolean
+  /** 'living' = redesigned glass timeline + layers sheet (new home flow) */
+  chrome?: 'classic' | 'living'
 }
 
 type SpeedKey = 'slow' | 'normal' | 'fast'
@@ -564,7 +567,9 @@ export function SolaraRadar({
   focusRequest = null,
   homeLocation = null,
   peek = false,
+  chrome = 'classic',
 }: SolaraRadarProps) {
+  const living = chrome === 'living' && !peek
   void _units
   const { te } = useI18n()
   const lite = useMemo(() => isConstrainedDevice(), [])
@@ -1263,7 +1268,7 @@ export function SolaraRadar({
       ref={(n) => {
         wrapRef.current = n
       }}
-      className={`panel radar-panel solara-radar ${pageMode ? 'is-page radar-page-mode' : 'is-compact radar-compact'} ${fullscreen ? 'is-fullscreen' : ''} ${peek ? 'is-peek' : ''}`}
+      className={`panel radar-panel solara-radar ${pageMode ? 'is-page radar-page-mode' : 'is-compact radar-compact'} ${fullscreen ? 'is-fullscreen' : ''} ${peek ? 'is-peek' : ''} ${living ? 'rx-living' : ''}`}
       id={mapId}
     >
       <div className="sr-stage">
@@ -1274,6 +1279,7 @@ export function SolaraRadar({
           aria-label={`Radar for ${placeName}`}
         />
 
+        {!living && (
         <div className="sr-legend" aria-hidden>
           <div className="sr-legend-bar" />
           <div className="sr-legend-row">
@@ -1281,6 +1287,7 @@ export function SolaraRadar({
             <span>{te('radar.severe')}</span>
           </div>
         </div>
+        )}
 
         {warming && playing && (
           <div className="sr-status" role="status">
@@ -1304,7 +1311,39 @@ export function SolaraRadar({
         )}
       </div>
 
-      {!peek && (
+      {living && (
+        <RadarChrome
+          frames={frames}
+          frameIdx={frameIdx}
+          onScrub={(i) => {
+            wantPlay.current = false
+            setPlaying(false)
+            setFrameIdx(i)
+          }}
+          playing={playing}
+          onTogglePlay={togglePlay}
+          speed={speed}
+          onSpeed={setSpeed}
+          product={product}
+          onProduct={setProduct}
+          productName={meta.name}
+          basemap={basemap}
+          onBasemap={setBasemap}
+          opacity={opacity}
+          onOpacity={setOpacity}
+          hd={hd}
+          loading={loading}
+          overlays={[
+            { id: 'warn', label: 'Warnings & watches', hint: 'Official alert areas', on: showWarn, toggle: () => setShowWarn((v) => !v) },
+            { id: 'reports', label: 'Storm reports', hint: 'Hail, wind and tornado reports', on: showReports, toggle: () => setShowReports((v) => !v) },
+            { id: 'tracks', label: 'Storm tracks', hint: 'Where storm cells are heading', on: showTracks, toggle: () => setShowTracks((v) => !v) },
+            { id: 'vel', label: 'Doppler velocity', hint: 'Wind toward / away from the nearest radar (US)', on: showVel, toggle: () => setShowVel((v) => !v) },
+            { id: 'fires', label: 'Fire hotspots', hint: 'NASA satellite fire detections', on: showFires, toggle: () => setShowFires((v) => !v) },
+          ]}
+        />
+      )}
+
+      {!peek && !living && (
       <div className="sr-dock">
         <div className="sr-row sr-row-main">
           <div className="sr-time">
