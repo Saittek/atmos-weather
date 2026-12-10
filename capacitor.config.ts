@@ -19,9 +19,10 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
+      // Hand off quickly to the in-app launch animation (src/redesign/IntroSplash)
+      launchShowDuration: 400,
       launchAutoHide: true,
-      backgroundColor: '#0b1220',
+      backgroundColor: '#060a22',
       showSpinner: false,
       androidSplashResourceName: 'splash',
       splashFullScreen: true,
@@ -43,7 +44,7 @@ const config: CapacitorConfig = {
     // never: WebView fills the screen; CSS env(safe-area-inset-*) places chrome below the cutout
     contentInset: 'never',
     preferredContentMode: 'mobile',
-    backgroundColor: '#0b1220',
+    backgroundColor: '#060a22',
     scheme: 'Solara',
   },
 }
