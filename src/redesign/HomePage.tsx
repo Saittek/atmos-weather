@@ -510,6 +510,14 @@ export function HomePage() {
                 onPick={(r) => pickDay(r, view.days.indexOf(r))}
               />
             </section>
+
+            {/* Wide screens: the full forecast sits beside everything else */}
+            <section className="sx-card sx-glass sx-days-full" aria-label={`${view.days.length}-day forecast`}>
+              <div className="sx-days-head">
+                <span className="sx-label">{view.days.length}-day forecast</span>
+              </div>
+              <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
+            </section>
           </>
         )}
       </main>

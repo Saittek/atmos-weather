@@ -56,3 +56,13 @@
 
 .ex-settings { padding: 4px 12px 12px; }
 .ex-settings p.sx-label { margin: 10px 4px 8px; }
+
+@media (min-width: 1024px) {
+  .ex-head { grid-column: 1 / -1; margin-top: 64px; }
+  .ex-card { grid-column: auto; min-height: 220px; }
+  .sx-main:has(.ex-card) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ex-tools, .ex-settings { grid-column: span 3; }
+  .ex-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ex-settings { max-width: 420px; }
+}
+@media (min-width: 1024px) { .sx:has(.ex-card) .sx-moon, .sx:has(.ex-card) .sx-sun, .sx:has(.ex-card) .sx-sun-glow { display: none; } }

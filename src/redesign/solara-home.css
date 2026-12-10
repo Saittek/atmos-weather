@@ -188,3 +188,53 @@ p.sx-label { margin: 16px 4px 6px; }
 .sx-alert-item small { color: var(--sx-muted); font-size: 13px; }
 .sx-alert-item p { font-size: 14px; line-height: 1.45; padding: 0 4px 10px 32px; color: rgba(255, 255, 255, 0.9); }
 .sx-pre { white-space: pre-line; }
+
+/* ---------- Computers & tablets in landscape ---------- */
+.sx-days-full { display: none; }
+
+@media (min-width: 1024px) {
+  .sx-main {
+    max-width: 1240px; padding: 28px 40px 48px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 460px);
+    column-gap: 28px; row-gap: 16px; align-items: start;
+  }
+  .sx-main > * { grid-column: 1; }
+  .sx-top { grid-column: 1 / -1; padding-right: 0; }
+  .sx-empty { grid-column: 1 / -1; }
+  .sx-days { display: none; }
+  .sx-days-full {
+    display: flex; flex-direction: column; grid-column: 2; grid-row: 2 / span 6;
+    padding: 6px 8px 8px; position: sticky; top: 96px;
+  }
+  .sx-days-full .sx-days-head { min-height: 44px; }
+  .sx-days-full .sx-day { min-height: 62px; }
+
+  .sx-place { font-size: 28px; }
+  .sx-hero { margin-top: 24px; }
+  .sx-temp { font-size: 150px; }
+  .sx-cond { font-size: 26px; }
+  .sx-hilo { font-size: 17px; }
+  .sx-tip, .sx-alert { font-size: 16px; line-height: 22px; padding: 14px 18px; }
+  .sx-hour { flex-basis: 72px; }
+  .sx-tile { padding: 14px 16px; }
+  .sx-tile-v { font-size: 22px; }
+
+  /* Navigation moves to the top centre instead of a phone-style bottom bar */
+  .sx-tabs {
+    top: 24px; bottom: auto; width: auto; height: 52px; padding: 0 6px; border-radius: 26px;
+    grid-template-columns: repeat(4, auto); gap: 2px;
+  }
+  .sx-tab { flex-direction: row; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; }
+  .sx-tab.is-on { background: rgba(255, 255, 255, 0.16); }
+  .sx-tab svg { width: 18px; height: 18px; }
+
+  /* Sheets become centred dialogs */
+  .sx-sheet-wrap { align-items: center; }
+  .sx-sheet { border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.2); max-height: 80vh; }
+
+  /* The bigger sky elements suit a wide screen */
+  /* Sun / moon sit above the hero, clear of the forecast column */
+  .sx-sun { top: 130px; right: auto; left: calc(50% - 60px); width: 110px; height: 110px; }
+  .sx-sun-glow { top: -20px; right: auto; left: calc(50% - 265px); width: 520px; height: 520px; }
+  .sx-moon { top: 140px; right: auto; left: calc(50% - 36px); width: 72px; height: 72px; }
+}

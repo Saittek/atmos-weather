@@ -114,3 +114,11 @@
 
 .rx-opacity { display: flex; align-items: center; gap: 12px; padding: 4px 10px 8px; font-size: 14px; font-weight: 600; }
 .rx-opacity input { flex: 1; accent-color: #fff; height: 30px; }
+
+@media (min-width: 1024px) {
+  .rx-timeline { bottom: 24px; }
+  .rx-place { top: 24px; left: 24px; }
+  .rx-layers-btn { top: 24px; right: 24px; }
+  .rx-living .maplibregl-ctrl-top-right { top: 80px; right: 14px; }
+  .rx-living .maplibregl-ctrl-bottom-right, .rx-living .maplibregl-ctrl-bottom-left { bottom: 180px; }
+}

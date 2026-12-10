@@ -59,3 +59,11 @@
 .gx-living .maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top, 0px) + 120px); }
 .gx-living .maplibregl-ctrl-bottom-right,
 .gx-living .maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom, 0px) + 218px); }
+
+@media (min-width: 1024px) {
+  .gx-top { top: 24px; left: 24px; right: auto; }
+  .gx-modes { width: 440px; flex: none; }
+  .gx-living .globe-controls { bottom: 24px !important; }
+  .gx-living .globe-options { top: 24px !important; right: 24px !important; }
+  .gx-living .globe-mini-legend, .gx-living .globe-eclipse-panel, .gx-living .globe-storm-dock { bottom: 160px !important; }
+}
