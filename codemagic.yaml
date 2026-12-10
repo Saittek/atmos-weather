@@ -112,8 +112,15 @@ workflows:
           set -euo pipefail
           KEY_FILE="$CM_BUILD_DIR/ios_distribution.key.pem"
 
-          echo "Generating Distribution private key..."
-          openssl genrsa -out "$KEY_FILE" 2048
+          # A saved key (Codemagic secret CERTIFICATE_PRIVATE_KEY) lets every build reuse the
+          # same Distribution certificate instead of revoking and recreating one each time.
+          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            echo "Using saved Distribution private key (CERTIFICATE_PRIVATE_KEY)"
+            printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$KEY_FILE"
+          else
+            echo "Generating Distribution private key..."
+            openssl genrsa -out "$KEY_FILE" 2048
+          fi
           openssl rsa -in "$KEY_FILE" -check -noout
           echo "Private key OK"
 
@@ -278,23 +285,53 @@ workflows:
               --certificate-key="@file:$KEY_FILE"
           }
 
+          # Apple's API sometimes answers 5xx for a few minutes. Retry those instead of failing,
+          # and never fall through to "create a new certificate" after a failed listing.
+          is_apple_5xx() { echo "$1" | grep -qE 'returned 5[0-9][0-9]'; }
+
           fetch_with_retry() {
-            local BID="$1"
-            set +e
-            OUT=$(fetch_files "$BID" 2>&1)
-            STATUS=$?
-            set -e
-            echo "$OUT"
-            if [ $STATUS -ne 0 ]; then
-              if echo "$OUT" | grep -qiE 'already have|maximum|limit|409|private key|Distribution certificate'; then
-                echo "Certificate slot full or unusable — deleting existing Distribution certs..."
-                delete_distribution_certs || true
-                echo "Retrying fetch-signing-files for $BID ..."
-                fetch_files "$BID"
-              else
-                exit $STATUS
+            local BID="$1" attempt OUT STATUS DEL
+            for attempt in 1 2 3 4; do
+              set +e
+              OUT=$(fetch_files "$BID" 2>&1)
+              STATUS=$?
+              set -e
+              echo "$OUT"
+              [ $STATUS -eq 0 ] && return 0
+
+              if is_apple_5xx "$OUT"; then
+                echo "Apple's App Store Connect API returned a server error (attempt $attempt/4) - waiting, then retrying..."
+                sleep $((attempt * 30))
+                continue
               fi
-            fi
+
+              if echo "$OUT" | grep -qiE 'already have|maximum|limit|409|private key|Distribution certificate'; then
+                echo "Certificate slot full or unusable - deleting existing Distribution certs..."
+                set +e
+                DEL=$(delete_distribution_certs 2>&1)
+                set -e
+                echo "$DEL"
+                if is_apple_5xx "$DEL"; then
+                  echo "Apple's API failed while listing certificates (attempt $attempt/4) - waiting, then retrying..."
+                  sleep $((attempt * 30))
+                  continue
+                fi
+                echo "Retrying fetch-signing-files for $BID ..."
+                set +e
+                OUT=$(fetch_files "$BID" 2>&1)
+                STATUS=$?
+                set -e
+                echo "$OUT"
+                [ $STATUS -eq 0 ] && return 0
+                if is_apple_5xx "$OUT"; then
+                  sleep $((attempt * 30))
+                  continue
+                fi
+              fi
+              return $STATUS
+            done
+            echo "Apple's API kept failing - try the build again in a little while."
+            return 1
           }
 
           fetch_with_retry "$BUNDLE_ID"
