@@ -18,6 +18,7 @@ import { detectLocale, t as translate } from './i18n/messages'
 bootstrapTheme()
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const HomePage = lazy(() => import('./redesign/HomePage').then((m) => ({ default: m.HomePage })))
 const RadarPage = lazy(() => import('./pages/RadarPage'))
 const GlobePage = lazy(() => import('./pages/GlobePage'))
 const StormChaserPage = lazy(() => import('./pages/StormChaserPage'))
@@ -85,7 +86,8 @@ export default function App() {
       <AnalyticsRoute />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/classic" element={<DashboardPage />} />
           <Route path="/radar" element={<RadarPage />} />
           <Route path="/globe" element={<GlobePage />} />
           <Route path="/earth" element={<GlobePage />} />

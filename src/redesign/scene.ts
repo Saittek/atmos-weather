@@ -1,0 +1,118 @@
+/**
+ * Living-sky scenes for the redesigned home screen.
+ * Maps a WMO weather code (+ day/night) to one animated background.
+ */
+
+export type SceneKey =
+  | 'clear'
+  | 'partly'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'heavyrain'
+  | 'storm'
+  | 'snow'
+  | 'heavysnow'
+  | 'night'
+  | 'partlynight'
+
+export interface SceneSpec {
+  /** Sky gradient */
+  bg: string
+  sun?: boolean
+  moon?: boolean
+  stars?: boolean
+  /** Number of drifting cloud blobs */
+  clouds: number
+  darkClouds?: boolean
+  rain?: 'light' | 'heavy' | 'storm'
+  snow?: 'light' | 'heavy'
+  fog?: boolean
+  lightning?: boolean
+  /** Extra whitening near the bottom (fog, whiteout, downpour mist) */
+  haze?: number
+}
+
+export const SCENES: Record<SceneKey, SceneSpec> = {
+  clear: { bg: 'linear-gradient(180deg,#164784 0%,#2361AC 55%,#3874BC 100%)', sun: true, clouds: 0 },
+  partly: { bg: 'linear-gradient(180deg,#1C4C86 0%,#2D65A8 55%,#4479B8 100%)', sun: true, clouds: 4 },
+  cloudy: { bg: 'linear-gradient(180deg,#34445A 0%,#4F6079 60%,#62738E 100%)', clouds: 7 },
+  fog: { bg: 'linear-gradient(180deg,#3C4554 0%,#535D6D 60%,#677080 100%)', clouds: 0, fog: true, haze: 0.26 },
+  rain: { bg: 'linear-gradient(180deg,#1D2A3C 0%,#2F415A 60%,#405474 100%)', clouds: 7, darkClouds: true, rain: 'light' },
+  heavyrain: { bg: 'linear-gradient(180deg,#121A27 0%,#212E44 60%,#2F3F59 100%)', clouds: 7, darkClouds: true, rain: 'heavy', haze: 0.14 },
+  storm: { bg: 'linear-gradient(180deg,#11131D 0%,#22273C 60%,#323855 100%)', clouds: 7, darkClouds: true, rain: 'storm', lightning: true },
+  snow: { bg: 'linear-gradient(180deg,#30415A 0%,#475B79 60%,#5C7090 100%)', clouds: 4, snow: 'light' },
+  heavysnow: { bg: 'linear-gradient(180deg,#36465C 0%,#506384 60%,#687B99 100%)', clouds: 4, snow: 'heavy', haze: 0.3 },
+  night: { bg: 'linear-gradient(180deg,#070B1F 0%,#101A44 60%,#1B295E 100%)', moon: true, stars: true, clouds: 0 },
+  partlynight: { bg: 'linear-gradient(180deg,#0A0F24 0%,#151F48 60%,#22305F 100%)', moon: true, stars: true, clouds: 3 },
+}
+
+/** WMO code → scene. Code 44 is Solara's smoke code; shown as haze/fog. */
+export function sceneFor(code: number, isDay: boolean): SceneKey {
+  switch (code) {
+    case 0:
+    case 1:
+      return isDay ? 'clear' : 'night'
+    case 2:
+      return isDay ? 'partly' : 'partlynight'
+    case 3:
+      return 'cloudy'
+    case 44:
+    case 45:
+    case 48:
+      return 'fog'
+    case 51:
+    case 53:
+    case 55:
+    case 56:
+    case 57:
+    case 61:
+    case 63:
+    case 66:
+    case 80:
+      return 'rain'
+    case 65:
+    case 67:
+    case 81:
+    case 82:
+      return 'heavyrain'
+    case 71:
+    case 73:
+    case 77:
+    case 85:
+      return 'snow'
+    case 75:
+    case 86:
+      return 'heavysnow'
+    case 95:
+    case 96:
+    case 99:
+      return 'storm'
+    default:
+      return isDay ? 'cloudy' : 'partlynight'
+  }
+}
+
+/** Short human label for a code (used in the forecast lists). */
+export function shortLabel(code: number): string {
+  const s = sceneFor(code, true)
+  return {
+    clear: 'Sunny',
+    partly: 'Partly sunny',
+    cloudy: 'Cloudy',
+    fog: code === 44 ? 'Smoke' : 'Fog',
+    rain: code >= 51 && code <= 57 ? 'Drizzle' : code === 66 ? 'Frz rain' : 'Rain',
+    heavyrain: 'Downpour',
+    storm: 'Storms',
+    snow: 'Snow',
+    heavysnow: 'Heavy snow',
+    night: 'Clear',
+    partlynight: 'Partly cloudy',
+  }[s]
+}
+
+/** Deterministic pseudo-random in [0,1) so particles don't jump between renders. */
+export function rnd(i: number, seed: number): number {
+  const x = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453
+  return x - Math.floor(x)
+}
