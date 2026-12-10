@@ -12,13 +12,13 @@ import {
   formatHour,
   formatSpeed,
   formatTime,
-  formatWeekday,
   parseWeatherLocal,
   type Units,
 } from '../utils/format'
 import { SkyBackground } from './SkyBackground'
 import { sceneFor, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
+import { FilledIcon, PopIcon } from './FilledIcon'
 import './solara-home.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
@@ -45,22 +45,51 @@ function minutesAgo(ts: number | null) {
 interface DayRow {
   key: string
   label: string
+  date: string
   code: number
+  nightCode: number
   hi: number
   lo: number
   pop: number
 }
 
+/** Most common hourly code overnight (6 PM – 6 AM); ties go to the more severe code. */
+function nightCodeFor(w: WeatherData, day: string, next: string | undefined, fallback: number): number {
+  const counts = new Map<number, number>()
+  w.hourly.time.forEach((iso, i) => {
+    const d = iso.slice(0, 10)
+    const hr = Number(iso.slice(11, 13))
+    if ((d === day && hr >= 18) || (next && d === next && hr < 6)) {
+      const c = w.hourly.weather_code[i]
+      counts.set(c, (counts.get(c) ?? 0) + 1)
+    }
+  })
+  let best = fallback
+  let bestN = 0
+  for (const [c, n] of counts) {
+    if (n > bestN || (n === bestN && c > best)) {
+      best = c
+      bestN = n
+    }
+  }
+  return best
+}
+
 function buildDays(w: WeatherData): DayRow[] {
   const d = w.daily
-  return d.time.map((iso, i) => ({
-    key: iso,
-    label: i === 0 ? 'Today' : formatWeekday(iso, w.timezone),
-    code: d.weather_code[i],
-    hi: d.temperature_2m_max[i],
-    lo: d.temperature_2m_min[i],
-    pop: d.precipitation_probability_max?.[i] ?? 0,
-  }))
+  return d.time.map((iso, i) => {
+    const noon = new Date(`${iso.slice(0, 10)}T12:00:00`)
+    return {
+      key: iso,
+      label: i === 0 ? 'Today' : noon.toLocaleDateString(undefined, { weekday: 'short' }),
+      date: noon.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      code: d.weather_code[i],
+      nightCode: nightCodeFor(w, iso.slice(0, 10), d.time[i + 1]?.slice(0, 10), d.weather_code[i]),
+      hi: d.temperature_2m_max[i],
+      lo: d.temperature_2m_min[i],
+      pop: d.precipitation_probability_max?.[i] ?? 0,
+    }
+  })
 }
 
 function nextSunEvent(w: WeatherData): { label: string; time: string } | null {
@@ -90,9 +119,6 @@ function DayList({
   units: Units
   onPick: (r: DayRow) => void
 }) {
-  const mn = Math.min(...rows.map((r) => r.lo))
-  const mx = Math.max(...rows.map((r) => r.hi))
-  const span = Math.max(1, mx - mn)
   return (
     <>
       {rows.map((r) => (
@@ -101,23 +127,24 @@ function DayList({
           type="button"
           className="sx-day"
           onClick={() => onPick(r)}
-          aria-label={`${r.label}: ${shortLabel(r.code)}, high ${t(r.hi, units)}°, low ${t(r.lo, units)}°. Tap to preview the sky.`}
+          aria-label={`${r.label} ${r.date}: ${shortLabel(r.code)}, high ${t(r.hi, units)}°. Night ${shortLabel(r.nightCode).toLowerCase()}, low ${t(r.lo, units)}°. ${Math.round(r.pop)}% chance of precipitation. Tap to preview the sky.`}
         >
-          <span className="sx-day-name">{r.label}</span>
-          <span className="sx-day-icon">
-            <WxIcon code={r.code} size={20} />
-            {r.pop >= 30 && <span className="sx-pop">{Math.round(r.pop)}%</span>}
+          <span className="sx-day-when">
+            <span className="sx-day-name">{r.label}</span>
+            <span className="sx-day-date">{r.date}</span>
           </span>
-          <span className="sx-day-lo">{t(r.lo, units)}°</span>
-          <span className="sx-bar">
-            <span
-              style={{
-                left: `${((r.lo - mn) / span) * 100}%`,
-                width: `${Math.max(4, ((r.hi - r.lo) / span) * 100)}%`,
-              }}
-            />
+          <span className="sx-day-temp">
+            <FilledIcon code={r.code} />
+            <span>{t(r.hi, units)}°</span>
           </span>
-          <span className="sx-day-hi">{t(r.hi, units)}°</span>
+          <span className="sx-day-temp">
+            <FilledIcon code={r.nightCode} night />
+            <span>{t(r.lo, units)}°</span>
+          </span>
+          <span className="sx-day-pop">
+            <PopIcon />
+            {Math.round(r.pop)}%
+          </span>
         </button>
       ))}
     </>
