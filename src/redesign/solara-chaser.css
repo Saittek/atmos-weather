@@ -1,0 +1,68 @@
+/* Storm chaser desk in the living-sky style. Re-skins the existing chaser panels. */
+
+.cx-living.chaser-page { background: transparent; padding: 0; max-width: none; margin: 0; min-height: 100dvh; }
+.cx-dim { background: rgba(4, 8, 22, 0.45); }
+
+/* Only the chosen section shows */
+.cx-living[data-tab='overview'] [data-cx-tab]:not([data-cx-tab='overview']),
+.cx-living[data-tab='radar'] [data-cx-tab]:not([data-cx-tab='radar']),
+.cx-living[data-tab='atmos'] [data-cx-tab]:not([data-cx-tab='atmos']),
+.cx-living[data-tab='links'] [data-cx-tab]:not([data-cx-tab='links']) { display: none !important; }
+
+.cx-body { max-width: 720px; margin: 0 auto; padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 100px); display: flex; flex-direction: column; gap: 12px; }
+.cx-living .chaser-main { gap: 12px; }
+.cx-living .chaser-two-col { display: contents; }
+.cx-living .chaser-side-stack { display: flex; flex-direction: column; gap: 12px; }
+.cx-safety { font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.7); text-align: center; padding: 4px 8px; }
+
+/* Glass cards */
+.cx-living .panel,
+.cx-living .chaser-section,
+.cx-living .chaser-overall,
+.cx-living .chaser-hazard {
+  margin: 0; color: #fff; border-radius: 20px;
+  background: rgba(8, 16, 38, 0.45); border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: none;
+}
+.cx-living .panel, .cx-living .chaser-section { padding: 16px; }
+.cx-living .chaser-hazard { border-radius: 16px; }
+.cx-living .chaser-overall { padding: 18px; }
+.cx-living .chaser-overall.chaser-level-high { background: rgba(127, 29, 29, 0.55); border-color: rgba(248, 113, 113, 0.55); }
+.cx-living .chaser-overall.chaser-level-moderate,
+.cx-living .chaser-overall.chaser-level-enhanced { background: rgba(124, 45, 18, 0.5); border-color: rgba(251, 146, 60, 0.5); }
+.cx-living .chaser-hazard.chaser-level-high { background: rgba(127, 29, 29, 0.5); }
+.cx-living .chaser-hazard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cx-living .panel-header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.cx-living .panel-header h2, .cx-living .chaser-section h2 { font-size: 17px; font-weight: 650; margin: 0 0 10px; }
+.cx-living .panel-hint { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+
+.cx-living .chip-btn, .cx-living .primary-btn {
+  min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; box-shadow: none; text-decoration: none;
+}
+.cx-living .chip-btn { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; }
+.cx-living .primary-btn { background: #fff; border: 0; color: #0f172a; }
+.cx-living .chaser-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Radar tab: the map is a tall card with the new glass controls inside it */
+.cx-living .chaser-radar-wrap {
+  position: relative; padding: 0; overflow: hidden;
+  height: calc(100dvh - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 420px;
+}
+.cx-living .chaser-radar-wrap .chaser-section-head { display: none; }
+.cx-living .chaser-radar-wrap .radar-panel .sr-stage {
+  position: absolute !important; inset: 0 !important; height: auto !important; min-height: 0 !important;
+}
+.cx-living .chaser-radar-wrap .rx-timeline { bottom: 12px; width: calc(100% - 24px); }
+.cx-living .chaser-radar-wrap .rx-layers-btn { top: 12px; }
+.cx-living .chaser-radar-wrap .maplibregl-ctrl-top-right { top: 62px; }
+.cx-living .chaser-radar-wrap .maplibregl-ctrl-bottom-right,
+.cx-living .chaser-radar-wrap .maplibregl-ctrl-bottom-left { bottom: 168px; }
+
+/* Undo the old desk's own spacing so cards line up with the header */
+.cx-living .chaser-main { padding: 0 !important; margin: 0; max-width: none; width: 100%; gap: 12px !important; }
+.cx-living .cx-threat:empty { display: none; }
+/* Header already has Share; the big gradient CTA is redundant here */
+.cx-living .chaser-pack-cta { display: none; }
+.cx-living .primary-btn { background: #fff !important; background-image: none !important; color: #0f172a !important; box-shadow: none !important; }
+.cx-living .sgx-tabs button { font-size: 13.5px; }

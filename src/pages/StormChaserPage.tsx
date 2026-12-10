@@ -23,6 +23,8 @@ import {
 import { shareBriefingCard } from '../utils/shareBriefingCard'
 import { filterActiveAlerts } from '../utils/activeAlerts'
 import { ModePageShell } from '../components/ModePageShell'
+import { ChaserShell } from '../redesign/ChaserShell'
+import { sceneFor } from '../redesign/scene'
 
 const RadarMap = lazy(() =>
   import('../components/RadarMap').then((m) => ({ default: m.RadarMap })),
@@ -91,7 +93,16 @@ function StormTimeline({ slots }: { slots: StormTimelineSlot[] }) {
  * Storm chaser desk — severe hazards, CAPE, radar-first, official links.
  * Route: /chase?lat=&lon=&name=
  */
-export default function StormChaserPage() {
+type CxTab = 'overview' | 'radar' | 'atmos' | 'links'
+const CX_TABS: { id: CxTab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'radar', label: 'Radar' },
+  { id: 'atmos', label: 'Atmosphere' },
+  { id: 'links', label: 'Links' },
+]
+
+export default function StormChaserPage({ living = false }: { living?: boolean } = {}) {
+  const [cxTab, setCxTab] = useState<CxTab>('overview')
   const [params, setSearchParams] = useSearchParams()
   const {
     location,
@@ -270,6 +281,7 @@ export default function StormChaserPage() {
   const onJumpThreat = useCallback((t: NearbyThreat) => {
     const c = t.centroid
     if (!c) return
+    if (living) setCxTab('radar')
     focusTokenRef.current += 1
     setFocusRequest({
       lat: c.lat,
@@ -281,7 +293,7 @@ export default function StormChaserPage() {
       behavior: 'smooth',
       block: 'center',
     })
-  }, [])
+  }, [living])
 
   const onRefresh = () => {
     refresh()
@@ -294,67 +306,11 @@ export default function StormChaserPage() {
     }
   }
 
-  return (
-    <ModePageShell
-      mode="chase"
-      title="Storm Chasers"
-      subtitle={place?.name || 'Search a location to begin'}
-      emoji="🌪"
-      backTo={homeLink}
-      className="chaser-page app"
-      fullViewport={false}
-      actions={
-        <>
-          {homeLocation && (
-            <button
-              type="button"
-              className="chip-btn"
-              title={`Go home · ${homeLocation.name || 'Home'}`}
-              onClick={() => goHome()}
-            >
-              🏠
-            </button>
-          )}
-          <UnitToggle units={units} onChange={setUnits} />
-          <button
-            type="button"
-            className="chip-btn"
-            onClick={onRefresh}
-            disabled={refreshing || envLoading}
-            title="Refresh weather + CAPE"
-          >
-            {refreshing || envLoading ? '…' : '↻'}
-          </button>
-          <button
-            type="button"
-            className="chip-btn chaser-pack-btn"
-            onClick={() => void onShare()}
-            disabled={!brief}
-            title="Share chase pack image + text"
-          >
-            {shareMsg ?? '📦 Pack'}
-          </button>
-        </>
-      }
-      belowBar={
-        <>
-          <div className="chaser-search-row mode-page-search">
-            <SearchBar
-              onSelect={onSelect}
-              onUseLocation={() => void requestMyLocation()}
-              geoLoading={geoLoading}
-            />
-          </div>
-          <p className="chaser-disclaimer mode-page-disclaimer">
-            Decision support for awareness only — not a chase briefing. Always use{' '}
-            <strong>NWS / ECCC alerts</strong> and <strong>SPC</strong> products. Never drive into a
-            core or floodwater.
-          </p>
-        </>
-      }
-    >
+  const body = (
+    <>
 
       {place && (
+        <div data-cx-tab="overview" className="cx-threat">
         <ThreatBanner
           threats={threat.threats}
           loading={threat.loading}
@@ -363,6 +319,7 @@ export default function StormChaserPage() {
           onJump={onJumpThreat}
           onRefresh={() => threat.refresh()}
         />
+        </div>
       )}
 
       {loading && !weather && (
@@ -392,7 +349,8 @@ export default function StormChaserPage() {
       {weather && place && brief && (
         <main className="chaser-main">
           {/* Radar first on mobile via CSS order */}
-          <section className="chaser-section chaser-radar-wrap chaser-order-radar">
+          {(!living || cxTab === 'radar') && (
+          <section data-cx-tab="radar" className="chaser-section chaser-radar-wrap chaser-order-radar">
             <div className="chaser-section-head">
               <h2>Live radar</h2>
               <Link to={radarLink} className="chip-btn">
@@ -420,11 +378,14 @@ export default function StormChaserPage() {
                 focusRequest={focusRequest}
                 threatPolygons={threat.warnings}
                 homeLocation={homeLocation}
+                chrome={living ? 'living' : 'classic'}
+                countryCode={place.country_code ?? null}
               />
             </Suspense>
           </section>
+          )}
 
-          <section className={`chaser-overall ${levelClass(brief.overall.level)} chaser-order-summary`}>
+          <section data-cx-tab="overview" className={`chaser-overall ${levelClass(brief.overall.level)} chaser-order-summary`}>
             <div>
               <p className="chaser-kicker">Environment</p>
               <h1>
@@ -459,14 +420,14 @@ export default function StormChaserPage() {
             </div>
           </section>
 
-          <div className="chaser-hazard-grid chaser-order-hazards">
+          <div data-cx-tab="overview" className="chaser-hazard-grid chaser-order-hazards">
             <HazardTile card={brief.tornado} compact />
             <HazardTile card={brief.hail} compact />
             <HazardTile card={brief.wind} compact />
             <HazardTile card={brief.flood} compact />
           </div>
 
-          <section className="chaser-section chaser-order-timeline">
+          <section data-cx-tab="overview" className="chaser-section chaser-order-timeline">
             <div className="chaser-section-head">
               <h2>Storm timeline</h2>
               <span className="panel-hint">Next ~12 hours</span>
@@ -475,14 +436,14 @@ export default function StormChaserPage() {
           </section>
 
           {severeAlerts.length > 0 && (
-            <section className="chaser-section chaser-order-alerts">
+            <section data-cx-tab="overview" className="chaser-section chaser-order-alerts">
               <h2>Active alerts</h2>
               <Alerts alerts={severeAlerts} />
             </section>
           )}
 
           <div className="chaser-two-col chaser-order-atmos">
-            <section className="panel chaser-atmos">
+            <section data-cx-tab="atmos" className="panel chaser-atmos">
               <div className="panel-header">
                 <h2>Atmosphere</h2>
                 <span className="panel-hint">CAPE · CIN · LI · sounding</span>
@@ -543,7 +504,7 @@ export default function StormChaserPage() {
               <Sounding profile={profile} units={units} timezone={weather.timezone} />
             </section>
 
-            <div className="chaser-side-stack">
+            <div data-cx-tab="links" className="chaser-side-stack">
               <section className="panel chaser-checklist">
                 <div className="panel-header">
                   <h2>Chase checklist</h2>
@@ -606,12 +567,93 @@ export default function StormChaserPage() {
           </div>
 
           {storms.length > 0 && (
-            <section className="chaser-section chaser-order-tropical">
+            <section data-cx-tab="links" className="chaser-section chaser-order-tropical">
               <Tropical storms={storms} onFocus={openStorm} />
             </section>
           )}
         </main>
       )}
+    </>
+  )
+
+  if (living) {
+    return (
+      <ChaserShell
+        placeName={place?.name}
+        scene={weather?.current ? sceneFor(weather.current.weather_code, weather.current.is_day === 1) : 'storm'}
+        onRefresh={onRefresh}
+        refreshing={refreshing || envLoading}
+        onShare={brief ? () => void onShare() : undefined}
+        shareMsg={shareMsg}
+        tab={cxTab}
+        tabs={CX_TABS}
+        onTab={(t) => setCxTab(t as CxTab)}
+      >
+        {body}
+      </ChaserShell>
+    )
+  }
+
+  return (
+    <ModePageShell
+      mode="chase"
+      title="Storm Chasers"
+      subtitle={place?.name || 'Search a location to begin'}
+      emoji="🌪"
+      backTo={homeLink}
+      className="chaser-page app"
+      fullViewport={false}
+      actions={
+        <>
+          {homeLocation && (
+            <button
+              type="button"
+              className="chip-btn"
+              title={`Go home · ${homeLocation.name || 'Home'}`}
+              onClick={() => goHome()}
+            >
+              🏠
+            </button>
+          )}
+          <UnitToggle units={units} onChange={setUnits} />
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={onRefresh}
+            disabled={refreshing || envLoading}
+            title="Refresh weather + CAPE"
+          >
+            {refreshing || envLoading ? '…' : '↻'}
+          </button>
+          <button
+            type="button"
+            className="chip-btn chaser-pack-btn"
+            onClick={() => void onShare()}
+            disabled={!brief}
+            title="Share chase pack image + text"
+          >
+            {shareMsg ?? '📦 Pack'}
+          </button>
+        </>
+      }
+      belowBar={
+        <>
+          <div className="chaser-search-row mode-page-search">
+            <SearchBar
+              onSelect={onSelect}
+              onUseLocation={() => void requestMyLocation()}
+              geoLoading={geoLoading}
+            />
+          </div>
+          <p className="chaser-disclaimer mode-page-disclaimer">
+            Decision support for awareness only — not a chase briefing. Always use{' '}
+            <strong>NWS / ECCC alerts</strong> and <strong>SPC</strong> products. Never drive into a
+            core or floodwater.
+          </p>
+        </>
+      }
+    >
+      {body}
     </ModePageShell>
   )
 }
