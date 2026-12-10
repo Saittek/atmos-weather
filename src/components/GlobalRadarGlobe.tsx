@@ -87,6 +87,9 @@ type BasemapDef = {
   sky: { sky: string; horizon: string; fog: string }
 }
 
+// All basemaps are key-free. CARTO tiles now need an API key (they show an
+// "API KEY REQUIRED" watermark without one), so the globe uses NASA GIBS and
+// Esri's public tile services instead.
 const BASEMAPS: Record<BasemapId, BasemapDef> = {
   satellite: {
     id: 'satellite',
@@ -96,59 +99,36 @@ const BASEMAPS: Record<BasemapId, BasemapDef> = {
     tiles: [
       'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg',
     ],
-    labels: [
-      'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
-      'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
-      'https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',
-    ],
+    labels: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
     maxzoom: 8,
-    attribution: 'Imagery © NASA Blue Marble (GIBS) · Labels © CARTO',
+    attribution: 'Imagery © NASA Blue Marble (GIBS) · Labels © Esri',
     sky: { sky: '#0c1a2e', horizon: '#1e3a5f', fog: '#071018' },
   },
   voyager: {
     id: 'voyager',
     label: 'Color',
-    tiles: [
-      'https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png',
-      'https://c.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}@2x.png',
-    ],
-    labels: [
-      'https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}@2x.png',
-    ],
+    // Street map with labels built in
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],
     maxzoom: 13,
-    attribution: '© OpenStreetMap · © CARTO',
+    attribution: '© Esri, HERE, Garmin, © OpenStreetMap contributors',
     sky: { sky: '#87b8e8', horizon: '#c5dcf5', fog: '#6a9fd4' },
   },
   light: {
     id: 'light',
     label: 'Light',
-    tiles: [
-      'https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}@2x.png',
-    ],
-    labels: [
-      'https://a.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}@2x.png',
-    ],
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+    labels: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
     maxzoom: 13,
-    attribution: '© OpenStreetMap · © CARTO',
+    attribution: '© Esri, HERE, Garmin, © OpenStreetMap contributors',
     sky: { sky: '#9ec5ea', horizon: '#dbeafe', fog: '#7eb0df' },
   },
   dark: {
     id: 'dark',
     label: 'Dark',
-    tiles: [
-      'https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png',
-    ],
-    labels: [
-      'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
-      'https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png',
-    ],
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+    labels: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
     maxzoom: 13,
-    attribution: '© OpenStreetMap · © CARTO',
+    attribution: '© Esri, HERE, Garmin, © OpenStreetMap contributors',
     sky: { sky: '#020617', horizon: '#0f172a', fog: '#020617' },
   },
 }

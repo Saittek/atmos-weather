@@ -170,9 +170,15 @@ export function FireMapPanel({
           style={{ height: '100%', width: '100%', minHeight: 260 }}
         >
           <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            attribution="&copy; OSM &copy; CARTO"
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+            attribution="&copy; Esri, HERE, Garmin, &copy; OSM"
+            maxNativeZoom={16}
             maxZoom={18}
+          />
+          <TileLayer
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+            maxNativeZoom={16}
+            zIndex={400}
           />
           <MapFix />
           <Recenter lat={lat} lon={lon} />
