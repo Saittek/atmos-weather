@@ -27,12 +27,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
-        // Ask WidgetKit to reload — JS will also re-publish snapshot after weather fetch
-        if #available(iOS 14.0, *) {
-            WidgetCenter.shared.reloadTimelines(ofKind: "SolaraHomeWidget")
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        // Widget refresh now happens in SceneDelegate.sceneDidBecomeActive
+    }
+
+    // MARK: UIScene lifecycle (required by the iOS 27 SDK)
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+        config.delegateClass = SceneDelegate.self
+        config.storyboard = UIStoryboard(name: "Main", bundle: nil)
+        return config
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
