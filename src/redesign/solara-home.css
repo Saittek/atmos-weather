@@ -227,9 +227,10 @@ p.sx-label { margin: 16px 4px 6px; }
 
   /* The bigger sky elements suit a wide screen */
   /* Sun / moon sit above the hero, clear of the forecast column */
-  .sx-sun { top: 18px; right: auto; left: 27vw; width: 72px; height: 72px; }
-  .sx-sun-glow { top: -170px; right: auto; left: calc(27vw - 170px); width: 420px; height: 420px; }
-  .sx-moon { top: 22px; right: auto; left: 27vw; width: 56px; height: 56px; }
+  /* Top-right gap between the menu and the search button, clear of the place name and cards */
+  .sx-sun { top: 22px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 96px); width: 58px; height: 58px; box-shadow: 0 0 40px 14px rgba(255, 220, 130, 0.5); }
+  .sx-sun-glow { top: -150px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) - 80px); width: 400px; height: 400px; }
+  .sx-moon { top: 28px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 100px); width: 46px; height: 46px; }
 }
 
 /* ---------- Desktop Today (DesktopHome) ---------- */
