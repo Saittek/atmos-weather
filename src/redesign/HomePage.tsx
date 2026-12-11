@@ -601,18 +601,18 @@ export function HomePage() {
               </div>
             </section>
 
+            {weather && (
+              <div className="sx-mob sx-conds-wrap">
+                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
+              </div>
+            )}
+
             <section className="sx-card sx-glass sx-days" aria-label={`${view.days.length}-day forecast`}>
               <div className="sx-days-head">
                 <span className="sx-label">{view.days.length}-day forecast</span>
               </div>
               <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
             </section>
-
-            {weather && (
-              <div className="sx-mob sx-conds-wrap">
-                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
-              </div>
-            )}
 
 
             {/* Wide screens: the full forecast sits beside everything else */}
