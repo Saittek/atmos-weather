@@ -44,6 +44,8 @@ export function SkyBackground({ scene }: { scene: SceneKey }) {
           v: Math.random() < 0.5 ? 0 : 1,
           flip: Math.random() < 0.5,
         })
+        // Let sounds / haptics react to the flash
+        window.dispatchEvent(new CustomEvent('sx-lightning'))
         window.clearTimeout(t2)
         t2 = window.setTimeout(() => setStrike(null), 650)
         loop()

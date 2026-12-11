@@ -1,6 +1,9 @@
 import Foundation
 import Capacitor
 import WidgetKit
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 /**
  * Writes weather JSON into the App Group for SolaraWidgetExtension.
@@ -15,6 +18,8 @@ public class SolaraWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setSnapshot", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reload", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startPrecipActivity", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "endPrecipActivity", returnType: CAPPluginReturnPromise),
     ]
 
     private static let appGroupId = "group.com.solara.weather"
@@ -101,4 +106,79 @@ public class SolaraWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
     }
+
+    // MARK: - Snow / rain countdown Live Activity
+
+    @objc public func startPrecipActivity(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+                call.resolve(["ok": false, "reason": "Live Activities are off for Solara"])
+                return
+            }
+            let kind = call.getString("kind") ?? "rain"
+            let place = call.getString("place") ?? ""
+            let startsAt = Date(timeIntervalSince1970: (call.getDouble("startsAt") ?? Date().timeIntervalSince1970 * 1000) / 1000)
+            let endsAt = Date(timeIntervalSince1970: (call.getDouble("endsAt") ?? Date().timeIntervalSince1970 * 1000 + 7_200_000) / 1000)
+            let state = SolaraPrecipAttributes.ContentState(
+                kind: kind,
+                startsAt: startsAt,
+                endsAt: endsAt,
+                headline: call.getString("headline") ?? "",
+                detail: call.getString("detail") ?? ""
+            )
+            let content = ActivityContent(state: state, staleDate: endsAt.addingTimeInterval(15 * 60))
+            Task {
+                if let current = Activity<SolaraPrecipAttributes>.activities.first {
+                    await current.update(content)
+                } else {
+                    do {
+                        _ = try Activity.request(
+                            attributes: SolaraPrecipAttributes(place: place),
+                            content: content,
+                            pushType: nil
+                        )
+                    } catch {
+                        call.resolve(["ok": false, "reason": error.localizedDescription])
+                        return
+                    }
+                }
+                call.resolve(["ok": true])
+            }
+            return
+        }
+        #endif
+        call.resolve(["ok": false, "reason": "Needs iOS 16.2 or later"])
+    }
+
+    @objc public func endPrecipActivity(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            Task {
+                for activity in Activity<SolaraPrecipAttributes>.activities {
+                    await activity.end(nil, dismissalPolicy: .immediate)
+                }
+                call.resolve()
+            }
+            return
+        }
+        #endif
+        call.resolve()
+    }
 }
+
+#if canImport(ActivityKit)
+/// Keep identical to SolaraPrecipAttributes in the widget extension (SolaraHomeWidget.swift).
+@available(iOS 16.1, *)
+public struct SolaraPrecipAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        public var kind: String
+        public var startsAt: Date
+        public var endsAt: Date
+        public var headline: String
+        public var detail: String
+    }
+
+    public var place: String
+}
+#endif
