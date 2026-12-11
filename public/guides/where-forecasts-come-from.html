@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Where Solara’s weather data comes from | Solara</title>
+    <meta name="description" content="The forecast models, radar networks, alert services and space-weather data that power Solara — and why Canadian locations use Environment Canada’s own model." />
+    <link rel="canonical" href="https://solaraweather.com/guides/where-forecasts-come-from" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Solara" />
+    <meta property="og:title" content="Where Solara’s weather data comes from" />
+    <meta property="og:description" content="The forecast models, radar networks, alert services and space-weather data that power Solara — and why Canadian locations use Environment Canada’s own model." />
+    <meta property="og:url" content="https://solaraweather.com/guides/where-forecasts-come-from" />
+    <meta name="theme-color" content="#070b14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Where Solara’s weather data comes from", "description": "The forecast models, radar networks, alert services and space-weather data that power Solara — and why Canadian locations use Environment Canada’s own model.", "mainEntityOfPage": "https://solaraweather.com/guides/where-forecasts-come-from", "dateModified": "2026-12-11", "author": {"@type": "Organization", "name": "Solara", "url": "https://solaraweather.com/about"}, "publisher": {"@type": "Organization", "name": "Solara", "logo": {"@type": "ImageObject", "url": "https://solaraweather.com/icons/icon-512.png"}}}</script>
+  </head>
+  <body>
+    <header class="site-head">
+      <a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="34" height="34" />Solara</a>
+      <nav class="site-nav" aria-label="Site"><a href="/">Open app</a><a href="/guides/">Guides</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+    </header>
+    <main>
+      <div class="crumbs"><a href="/guides/">Guides</a></div>
+      <h1>Where Solara’s weather data comes from</h1>
+      <p class="meta">Updated December 2026</p>
+      <p class="lead">Every weather app is built on someone else’s observations and computer models. Here is exactly what Solara uses, and why.</p>
+
+      <h2>How a forecast is made</h2>
+      <p>Weather forecasts start with millions of observations from weather stations, balloons, aircraft, ships, radar and satellites. Supercomputers feed these into <strong>numerical weather prediction models</strong>, which simulate the atmosphere forward in time. Different agencies run different models. Each one has strengths, and no single model is best everywhere, every day.</p>
+      <p>Most weather apps take one or more models, adjust them for local conditions, and present the result. The differences between apps mostly come down to which models they use and how they blend them.</p>
+
+      <h2>Forecasts in Canada: Environment Canada’s GEM model</h2>
+      <p>For locations in Canada, Solara uses forecasts from Environment and Climate Change Canada’s <strong>GEM</strong> (Global Environmental Multiscale) model family, including its high-resolution versions. GEM is built and tuned by Canada’s national weather service for Canadian terrain and climate, from Prairie cold snaps to chinooks. Solara gets the GEM data through Open-Meteo, an open weather data service, and adds UV and visibility from Open-Meteo’s blended forecast.</p>
+
+      <h2>Forecasts elsewhere</h2>
+      <p>Outside Canada, Solara uses Google’s weather forecast service, with Open-Meteo’s multi-model forecast as an automatic backup. If one source is slow or unavailable, the app switches to the next, so you still get a forecast — and the app tells you when it is using a backup.</p>
+
+      <h2>Comparing models</h2>
+      <p>The Models sheet in Solara puts several major models side by side for the next few days:</p>
+      <ul>
+        <li>Canada’s GEM</li>
+        <li>The European Centre’s ECMWF model</li>
+        <li>The US GFS</li>
+        <li>Germany’s ICON</li>
+      </ul>
+      <p>When the models agree, confidence is high. When they disagree — say, on how much snow a storm will bring — the forecast is less certain, and the confidence card says so.</p>
+
+      <h2>Radar</h2>
+      <ul>
+        <li><strong>Canada:</strong> Environment and Climate Change Canada’s national radar network, including its winter snow product.</li>
+        <li><strong>United States:</strong> NOAA’s NEXRAD radar network and the MRMS multi-radar mosaic, plus Doppler velocity.</li>
+        <li><strong>Worldwide:</strong> RainViewer’s global radar composite.</li>
+      </ul>
+      <p>See <a href="/guides/reading-weather-radar">How to read weather radar</a> for what the colours mean.</p>
+
+      <h2>Alerts and severe weather</h2>
+      <ul>
+        <li><strong>Weather alerts:</strong> Environment and Climate Change Canada for Canada, and the National Weather Service for the United States. Solara shows these official alerts as issued.</li>
+        <li><strong>Storm outlooks and reports:</strong> NOAA’s Storm Prediction Center.</li>
+        <li><strong>Hurricanes:</strong> the National Hurricane Center’s official track and cone forecasts.</li>
+        <li><strong>Wildfires:</strong> NASA FIRMS satellite fire detections.</li>
+      </ul>
+
+      <h2>Air quality and space weather</h2>
+      <p>Air quality forecasts come from Open-Meteo’s air quality service, which is based on the European CAMS atmospheric model. Aurora forecasts use the Kp index forecast from NOAA’s Space Weather Prediction Center. See <a href="/guides/aurora-forecast">Reading an aurora forecast</a>.</p>
+
+      <h2>A note on accuracy</h2>
+      <p>Forecasts are very good one to three days out, useful out to about a week, and increasingly uncertain after that. Thunderstorms in particular can only be pinned down a few hours ahead. For safety decisions, always follow official warnings from Environment Canada or the National Weather Service.</p>
+      <a class="cta" href="/">Open Solara</a>
+    </main>
+    <footer class="site-foot">
+      <nav aria-label="Footer"><a href="/">Solara app</a><a href="/guides/">Weather guides</a><a href="/live-radar">Live radar</a><a href="/hurricane-tracker">Hurricane tracker</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+      <div>Solara is made by an independent developer in Saskatchewan. Forecasts are guidance — always follow official warnings from Environment Canada or the US National Weather Service.</div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How to read weather radar | Solara</title>
+    <meta name="description" content="A plain-language guide to weather radar: what the colours mean, how to tell rain from snow and hail, how to read a radar loop, and common radar errors." />
+    <link rel="canonical" href="https://solaraweather.com/guides/reading-weather-radar" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Solara" />
+    <meta property="og:title" content="How to read weather radar" />
+    <meta property="og:description" content="A plain-language guide to weather radar: what the colours mean, how to tell rain from snow and hail, how to read a radar loop, and common radar errors." />
+    <meta property="og:url" content="https://solaraweather.com/guides/reading-weather-radar" />
+    <meta name="theme-color" content="#070b14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "How to read weather radar", "description": "A plain-language guide to weather radar: what the colours mean, how to tell rain from snow and hail, how to read a radar loop, and common radar errors.", "mainEntityOfPage": "https://solaraweather.com/guides/reading-weather-radar", "dateModified": "2026-12-11", "author": {"@type": "Organization", "name": "Solara", "url": "https://solaraweather.com/about"}, "publisher": {"@type": "Organization", "name": "Solara", "logo": {"@type": "ImageObject", "url": "https://solaraweather.com/icons/icon-512.png"}}}</script>
+  </head>
+  <body>
+    <header class="site-head">
+      <a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="34" height="34" />Solara</a>
+      <nav class="site-nav" aria-label="Site"><a href="/">Open app</a><a href="/guides/">Guides</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+    </header>
+    <main>
+      <div class="crumbs"><a href="/guides/">Guides</a></div>
+      <h1>How to read weather radar</h1>
+      <p class="meta">Updated December 2026</p>
+      <p class="lead">Radar is the closest thing to seeing the weather from above in real time. Once you know what it is actually measuring, a radar loop tells you where precipitation is, how hard it is falling, and where it is going next.</p>
+
+      <h2>What radar measures</h2>
+      <p>A weather radar sends out pulses of microwave energy and listens for the echo that bounces back off raindrops, snowflakes and hailstones. The more (and the larger) the targets in a volume of air, the stronger the echo. That echo strength is called <strong>reflectivity</strong>, measured in dBZ, and it is what the colours on a standard radar map show.</p>
+      <p>In Canada the national network is run by Environment and Climate Change Canada (ECCC). In the United States it is the NEXRAD network operated by the National Weather Service. Both now use dual-polarization radars, which send pulses in two orientations so the radar can estimate the <em>shape</em> of what it is seeing — useful for telling heavy rain from hail, or snow from rain.</p>
+
+      <h2>What the colours mean</h2>
+      <p>Every radar service uses a slightly different palette, but the order is almost always the same: cool colours for light precipitation, warm colours for heavy.</p>
+      <div class="swatches">
+        <div class="swatch"><i style="background:#5fb4ff"></i>Light — drizzle, light rain or flurries</div>
+        <div class="swatch"><i style="background:#2ec56b"></i>Light to moderate rain or snow</div>
+        <div class="swatch"><i style="background:#ffd23f"></i>Moderate to heavy</div>
+        <div class="swatch"><i style="background:#ff8a2a"></i>Heavy — downpours</div>
+        <div class="swatch"><i style="background:#e6263d"></i>Very heavy — likely thunderstorm</div>
+        <div class="swatch"><i style="background:#c53cf0"></i>Extreme — hail is likely</div>
+      </div>
+      <p>As a rough guide, reflectivity around 20 dBZ is light rain, 40 dBZ is a solid downpour, and values above about 55–60 dBZ inside a thunderstorm usually mean hail. Snow is a special case: snowflakes reflect radar energy poorly, so even heavy snow can look surprisingly “light” on a rain colour scale. That is why Solara switches to a dedicated snow colour scale for Environment Canada’s winter radar — a band of blue on a snow scale can mean a genuinely snowy commute.</p>
+
+      <h2>Reading a radar loop</h2>
+      <p>A single radar image tells you where precipitation is now. The loop tells you the story:</p>
+      <ol>
+        <li><strong>Find yourself.</strong> Your location pin sits in the middle of the map.</li>
+        <li><strong>Watch the motion.</strong> Play the loop two or three times and follow one distinct blob. Note which direction it travels and roughly how far it moves over the loop.</li>
+        <li><strong>Project it forward.</strong> If a band moved 40 km in the last hour and it is now 40 km upstream of you, it will probably arrive in about an hour — assuming it doesn’t grow or fall apart.</li>
+        <li><strong>Watch the trend.</strong> Colours getting warmer frame by frame means the storm is strengthening. Fading and breaking up means it is weakening.</li>
+      </ol>
+      <p>Summer storms on the Prairies often develop quickly in place, so a loop can be clear one frame and full of storms twenty minutes later. On warm, humid afternoons, check the loop often rather than relying on one look.</p>
+
+      <h2>Spotting severe storms</h2>
+      <ul>
+        <li><strong>A tight core of red and purple</strong> inside a storm points to very heavy rain and probable hail.</li>
+        <li><strong>A hook or curl</strong> on the trailing (usually southwest) side of a storm can indicate rotation — a classic sign of a supercell that may produce a tornado.</li>
+        <li><strong>A bowing line</strong> — a line of storms that bulges outward like an archer’s bow — usually means damaging straight-line winds along the bulge.</li>
+        <li><strong>Doppler velocity</strong> (the Doppler layer in Solara, US only) shows wind moving toward the radar in green and away from it in red. Bright green and red right next to each other is a sign of rotation.</li>
+      </ul>
+      <div class="card warn"><strong>Radar is not a warning system on its own.</strong> If you see something worrying, check for official warnings — Solara shows Environment Canada and National Weather Service alerts — and act on those.</div>
+
+      <h2>Radar quirks that fool people</h2>
+      <h3>The beam gets higher with distance</h3>
+      <p>The radar beam travels in a nearly straight line while the Earth curves away beneath it. Far from a radar site the beam can be several kilometres above the ground, so it can miss shallow snow or drizzle entirely, or show precipitation that evaporates before reaching the surface (called <em>virga</em>). If the radar shows light returns over you but nothing is falling, that is often why.</p>
+      <h3>Ground clutter and false echoes</h3>
+      <p>Near the radar, buildings, hills, wind turbines and even flocks of birds or swarms of insects can return echoes. These usually stay in the same spot frame after frame instead of moving with the weather. On calm nights, a “bloom” of light echoes around a radar site is often the atmosphere bending the beam back toward the ground.</p>
+      <h3>The bright band</h3>
+      <p>Where snow is melting into rain, wet snowflakes reflect very strongly. This creates a ring or band of exaggerated colour that looks heavier than the precipitation really is.</p>
+      <h3>Gaps between radars</h3>
+      <p>In sparsely populated areas the nearest radars can be far apart. Coverage is thinner there, and storms may only be partly visible.</p>
+
+      <h2>Using radar in Solara</h2>
+      <p>Open the <a href="/radar">Radar</a> tab and press play. Solara loads the full loop before it starts so it plays smoothly, then pauses on the latest frame. The layers button lets you switch radar sources and add warnings, storm reports, storm tracks, fire hotspots and Doppler velocity. Canadian locations use Environment Canada’s radar by default, including its winter snow product.</p>
+      <a class="cta" href="/radar">Open the live radar</a>
+    </main>
+    <footer class="site-foot">
+      <nav aria-label="Footer"><a href="/">Solara app</a><a href="/guides/">Weather guides</a><a href="/live-radar">Live radar</a><a href="/hurricane-tracker">Hurricane tracker</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+      <div>Solara is made by an independent developer in Saskatchewan. Forecasts are guidance — always follow official warnings from Environment Canada or the US National Weather Service.</div>
+    </footer>
+  </body>
+</html>
