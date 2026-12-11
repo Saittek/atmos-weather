@@ -394,7 +394,10 @@ export function useWeather() {
           window.matchMedia('(max-width: 720px)').matches
 
         // Phase 1 — forecast only (fastest paint; biggest mobile win)
-        const w = await fetchWeather(loc.latitude, loc.longitude, { lite: mobile })
+        const w = await fetchWeather(loc.latitude, loc.longitude, {
+          lite: mobile,
+          country: loc.country_code,
+        })
         if (gen !== fetchGen.current) return
         setLocation(loc)
         setWeather(w)

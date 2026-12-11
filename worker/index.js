@@ -10,6 +10,7 @@ import { getTropicalGlobeData } from './tropical.js'
 import { computeIssPasses } from './iss-passes.js'
 import { fetchGoogleWeatherMapped, googleWeatherApiKey } from './google-weather.js'
 import { fetchOpenMeteoBackup } from './open-meteo-backup.js'
+import { fetchEcccForecast, looksCanadian } from './eccc-forecast.js'
 
 
 const TOKEN_DAYS = 30
@@ -889,6 +890,20 @@ export default {
         const lite =
           url.searchParams.get('lite') === '1' ||
           url.searchParams.get('lite') === 'true'
+        // Canada: Environment Canada's own models first (the app sends ?country=; the widget may not)
+        const country = (url.searchParams.get('country') || '').toUpperCase()
+        const inCanada = country ? country === 'CA' : looksCanadian(lat, lon)
+        if (inCanada && url.searchParams.get('source') !== 'google') {
+          try {
+            const data = await fetchEcccForecast(lat, lon, lite)
+            return json(data, 200, {
+              'Cache-Control': 'public, max-age=300',
+              'X-Solara-Forecast': 'environment-canada',
+            })
+          } catch (e) {
+            console.error('eccc-forecast', e?.message || e)
+          }
+        }
         let googleError = null
         if (googleWeatherApiKey(env)) {
           try {
