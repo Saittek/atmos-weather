@@ -139,3 +139,14 @@
 .sx-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 22px 0 8px; font-size: 14px; }
 .sx-legal a { color: var(--sx-muted, rgba(255, 255, 255, 0.7)); text-decoration: none; }
 .sx-legal a:hover { color: #fff; text-decoration: underline; }
+
+/* "About Solara" at the very bottom of Today */
+.sx-about { margin: 28px 4px 4px; padding: 20px 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.14); color: var(--sx-muted, rgba(255, 255, 255, 0.72)); font-size: 14px; line-height: 1.6; }
+.sx-about h2 { margin: 0 0 6px; font-size: 15px; font-weight: 650; color: rgba(255, 255, 255, 0.92); }
+.sx-about h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.6); }
+.sx-about p { margin: 0; }
+.sx-about ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.sx-about ul a { color: rgba(255, 255, 255, 0.85); text-decoration: none; }
+.sx-about ul a:hover { text-decoration: underline; }
+.sx-about .sx-legal { justify-content: flex-start; margin: 16px 0 0; }
+@media (min-width: 1024px) { .sx-about { max-width: 760px; } }

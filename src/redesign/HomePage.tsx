@@ -25,6 +25,7 @@ import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
 import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
 import { SmartCards, useSmartData, type ExtraSheet } from './SmartCards'
+import { SiteAbout } from './SiteAbout'
 import { AlmanacBody, ExtrasBody, ModelsBody, ShareBody, TripBody } from './ExtraSheets'
 import { useExtras, readExtras } from './insights/extras'
 import { planExtraNotifications } from './insights/notify'
@@ -778,6 +779,7 @@ export function HomePage() {
             </section>
           </>
         )}
+        <SiteAbout />
       </main>
 
       {view && w.error ? (

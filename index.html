@@ -45,7 +45,8 @@
       .pre-shell h2 { font-size: 1.15rem; margin: 1.6rem 0 0.4rem; }
       .pre-shell a { color: #7cc4ff; }
       .pre-shell li { margin: 0.25rem 0; }
-      body:has(.pre-shell) { background: #0b1220; }
+      body:has(.pre-shell) { background: linear-gradient(#0f2340, #0b1220 100vh); }
+      .pre-load { height: 100vh; height: 100dvh; display: grid; place-items: center; color: rgba(255, 255, 255, 0.55); font: 600 18px system-ui, -apple-system, sans-serif; letter-spacing: 0.08em; }
     </style>
     <!-- Desktop-only web fonts (skipped when .system-fonts is set on <html>) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" media="(min-width: 721px)" />
@@ -66,6 +67,7 @@
   <body>
     <div id="root">
       <!-- Readable before the app loads (and by search engines). React replaces this on start. -->
+      <div class="pre-load" aria-hidden="true"><span>Solara</span></div>
       <main class="pre-shell">
         <h1>Solara — live weather radar, Environment Canada forecasts and severe alerts</h1>
         <p>Solara is a free weather app for Canada and the United States, made by an independent developer in Saskatchewan. It shows the sky as it is right now, a smooth live radar loop, and official severe weather warnings, without the clutter.</p>
