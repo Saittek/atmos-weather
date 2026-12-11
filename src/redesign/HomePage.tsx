@@ -162,10 +162,13 @@ function Sheet({
   title,
   onClose,
   children,
+  top = false,
 }: {
   title: string
   onClose: () => void
   children: React.ReactNode
+  /** Drop down from the top (search), so the keyboard never covers the results */
+  top?: boolean
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -173,7 +176,7 @@ function Sheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="sx-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`sx-sheet-wrap${top ? ' is-top' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="sx-sheet-scrim" aria-label="Close" onClick={onClose} />
       <div className="sx-sheet">
         <div className="sx-sheet-head">
@@ -237,7 +240,7 @@ function SearchSheet({
   const saved = [...(home ? [home] : []), ...favorites.filter((f) => f.id !== home?.id)]
 
   return (
-    <Sheet title="Change location" onClose={onClose}>
+    <Sheet title="Change location" onClose={onClose} top>
       <label className="sx-field">
         <Icon.search size={18} />
         <span className="sx-sr">Search for a city</span>

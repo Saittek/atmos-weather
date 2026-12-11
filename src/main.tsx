@@ -34,6 +34,17 @@ if (typeof window !== 'undefined') {
 
 void initNativeShell()
 
+// Web: keep sheets above the on-screen keyboard (iOS Safari shrinks only the visual viewport)
+if (!isNativeApp() && typeof window !== 'undefined' && window.visualViewport) {
+  const vv = window.visualViewport
+  const syncKb = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+    document.documentElement.style.setProperty('--sx-kb', `${kb > 80 ? kb : 0}px`)
+  }
+  vv.addEventListener('resize', syncKb)
+  vv.addEventListener('scroll', syncKb)
+}
+
 const rootEl = document.getElementById('root')
 if (rootEl) {
   createRoot(rootEl).render(
