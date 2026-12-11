@@ -288,7 +288,15 @@ function PlacesSheet({
   onToggle,
   onPick,
   onSearch,
+  onLocate,
+  follow,
+  onFollow,
+  geoLoading,
 }: {
+  onLocate: () => void
+  follow: boolean
+  onFollow: (on: boolean) => void
+  geoLoading: boolean
   onClose: () => void
   current: LocationResult | null
   home: LocationResult | null
@@ -302,7 +310,23 @@ function PlacesSheet({
   const list = favorites.filter((f) => !samePlace(f, home))
   return (
     <Sheet title="Saved places" onClose={onClose}>
-      {current && !currentIsHome && (
+      <p className="sx-label">My location</p>
+      <button type="button" className={`sx-row${current?.gps ? ' is-current' : ''}`} onClick={onLocate} disabled={geoLoading}>
+        <Icon.arrow />
+        <span className="sx-row-main">
+          {geoLoading ? 'Finding you…' : current?.gps ? formatLocationLabel(current) : 'Show weather where I am'}
+        </span>
+        {current?.gps && !geoLoading && <span className="sx-tag">Showing</span>}
+      </button>
+      <label className="sx-switch-row">
+        <span>
+          Follow my location
+          <small>Opens to where you are and updates as you move</small>
+        </span>
+        <input type="checkbox" role="switch" checked={follow} onChange={(e) => onFollow(e.target.checked)} />
+        <span className="sx-switch" aria-hidden="true" />
+      </label>
+      {current && !currentIsHome && !current.gps && (
         <button type="button" className={`sx-save${isSaved ? ' is-saved' : ''}`} onClick={() => onToggle(current)}>
           <Icon.star filled={isSaved} />
           <span>
@@ -480,8 +504,8 @@ export function HomePage() {
       <main className="sx-main" aria-busy={w.loading || w.refreshing ? true : undefined}>
         <header className="sx-top">
           <div>
-            <h1 className="sx-place">
-              <Icon.pin />
+            <h1 className={`sx-place${location?.gps ? ' is-gps' : ''}`}>
+              {location?.gps ? <Icon.arrow size={16} /> : <Icon.pin />}
               {placeName}
             </h1>
             <button type="button" className="sx-updated" onClick={() => void refresh()}>
@@ -677,6 +701,16 @@ export function HomePage() {
             void w.loadForLocation(l)
           }}
           onSearch={() => setSheet('search')}
+          onLocate={() => {
+            setSheet(null)
+            w.requestMyLocation()
+          }}
+          follow={w.followGps}
+          onFollow={(on) => {
+            if (on) setSheet(null)
+            w.setFollowGps(on)
+          }}
+          geoLoading={w.geoLoading}
         />
       )}
 

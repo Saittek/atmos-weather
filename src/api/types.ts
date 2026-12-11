@@ -9,6 +9,8 @@ export interface LocationResult {
   admin1?: string
   timezone?: string
   population?: number
+  /** Came from the device's GPS ("My Location") */
+  gps?: boolean
 }
 
 export interface CurrentWeather {

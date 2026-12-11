@@ -102,6 +102,11 @@ export const Icon = {
     svg(size, <><path d="M12 3l9.5 17h-19z" /><path d="M12 10v4M12 17.5v.01" /></>, '#FFB36B'),
   chevron: ({ size = 16 }: P) => svg(size, <path d="M9 6l6 6-6 6" />),
   close: ({ size = 18 }: P) => svg(size, <path d="M6 6l12 12M18 6L6 18" />),
+  arrow: ({ size = 18 }: P) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.6 3.4a.9.9 0 0 0-1-.2L3.9 10.1a.9.9 0 0 0 .1 1.7l6.6 1.6 1.6 6.6a.9.9 0 0 0 1.7.1l6.9-15.7a.9.9 0 0 0-.2-1z" />
+    </svg>
+  ),
   locate: ({ size = 18 }: P) =>
     svg(size, <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="7" /></>),
   today: ({ size = 22 }: P) => svg(size, SUN),
