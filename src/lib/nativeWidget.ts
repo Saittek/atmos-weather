@@ -8,7 +8,7 @@ import type { Units } from '../utils/format'
 import { getWeatherInfo } from '../utils/weatherCodes'
 import { todayDailyIndex, nextPrecipLabel } from '../utils/weatherStory'
 import { willIGetWet } from '../utils/wetSummary'
-import { precipTimingShort } from '../utils/precipTiming'
+import { precipKindAhead, precipTimingShort } from '../utils/precipTiming'
 import { buildStargazeBrief, gradeLabel } from '../utils/stargaze'
 import { isIOS, isNativeApp } from './native'
 import { formatHour, formatWeekday, parseWeatherLocal } from '../utils/format'
@@ -132,6 +132,7 @@ function buildDayHint(opts: {
   wetTitle?: string | null
   stargazeScore?: number
   stargazeLabel?: string
+  kind?: 'snow' | 'mix' | 'rain'
 }): string | undefined {
   const {
     code,
@@ -146,6 +147,7 @@ function buildDayHint(opts: {
     stargazeScore,
     stargazeLabel,
   } = opts
+  const kind = opts.kind ?? 'rain'
   // Daytime: lead with precip timing. Night: allow stargaze when strong.
   const hour = new Date().getHours()
   const nightish = hour >= 19 || hour < 6
@@ -153,7 +155,7 @@ function buildDayHint(opts: {
     return `✨ Tonight ${stargazeScore} · ${stargazeLabel} for stars`
   }
   const precipLine = precipShort || nextPrecip
-  if (precipLine && /rain|snow|shower|precip|wet|umbrella|wintry|starts|falling/i.test(precipLine)) {
+  if (precipLine && /rain|snow|flurr|shower|precip|wet|umbrella|wintry|starts|falling/i.test(precipLine)) {
     return precipLine.length > 48 ? `${precipLine.slice(0, 45)}…` : precipLine
   }
   if (wetTitle && /wet|umbrella|rain|snow/i.test(wetTitle) && !/dry/i.test(wetTitle)) {
@@ -164,9 +166,17 @@ function buildDayHint(opts: {
   }
   if (code >= 95) return 'Thunderstorm risk today'
   if (code >= 71 && code <= 77) return 'Snow in the forecast'
-  if (pop != null && pop >= 60) return `Rain likely · ${pop}% chance`
-  if (pop != null && pop >= 40) return 'Showers possible today'
-  if (precipMm != null && precipMm >= 5) return `Wet day · ~${Math.round(precipMm)} mm`
+  if (pop != null && pop >= 60) {
+    if (kind === 'snow') return `Snow likely · ${pop}% chance`
+    if (kind === 'mix') return `Wintry mix likely · ${pop}% chance`
+    return `Rain likely · ${pop}% chance`
+  }
+  if (pop != null && pop >= 40) {
+    if (kind === 'snow') return 'Flurries possible today'
+    if (kind === 'mix') return 'Wintry mix possible today'
+    return 'Showers possible today'
+  }
+  if (precipMm != null && precipMm >= 5 && kind === 'rain') return `Wet day · ~${Math.round(precipMm)} mm`
   if (uvMax != null && uvMax >= 8) return 'Very high UV — cover up'
   if (uvMax != null && uvMax >= 6) return 'High UV this afternoon'
   if (windKmh != null && windKmh >= 45) return 'Windy — gusty conditions'
@@ -272,6 +282,7 @@ export function buildWidgetSnapshot(
       wetTitle: wet.title,
       stargazeScore,
       stargazeLabel,
+      kind: precipKindAhead(weather, 24),
     }),
     stargazeScore,
     stargazeLabel,

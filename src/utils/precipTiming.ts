@@ -39,6 +39,52 @@ function isSnowyCode(code: number | undefined): boolean {
   return (code >= 71 && code <= 77) || (code >= 85 && code <= 86)
 }
 
+const FREEZING_CODES = new Set([56, 57, 66, 67])
+
+/** What a single hour's precipitation would fall as. */
+export function hourPrecipKind(weather: WeatherData, i: number): 'snow' | 'mix' | 'rain' {
+  const h = weather.hourly
+  const code = h.weather_code?.[i]
+  if (code != null && FREEZING_CODES.has(code)) return 'mix'
+  if (isSnowyCode(code) || (h.snowfall?.[i] ?? 0) > 0) return 'snow'
+  const t = h.temperature_2m?.[i]
+  if (t != null && t <= 0.5) return 'snow'
+  if (t != null && t <= 2) return 'mix'
+  return 'rain'
+}
+
+/**
+ * What the next precipitation (next ~12 h) will mostly fall as: snow, a wintry mix, or rain.
+ * Falls back to the current temperature when nothing is expected.
+ */
+export function precipKindAhead(weather: WeatherData, hours = 12): 'snow' | 'mix' | 'rain' {
+  const h = weather.hourly
+  const now = Date.now()
+  let snow = 0
+  let mix = 0
+  let rain = 0
+  if (h?.time?.length) {
+    for (let i = 0; i < h.time.length; i++) {
+      const ms = parseWeatherLocal(h.time[i], weather.timezone)
+      if (ms + 3600_000 < now) continue
+      if (ms > now + hours * 3600_000) break
+      const wet = (h.precipitation?.[i] ?? 0) > 0 || (h.precipitation_probability?.[i] ?? 0) >= 30
+      if (!wet) continue
+      const k = hourPrecipKind(weather, i)
+      if (k === 'snow') snow++
+      else if (k === 'mix') mix++
+      else rain++
+    }
+  }
+  if (snow + mix + rain === 0) {
+    const t = weather.current?.temperature_2m
+    if (isSnowyCode(weather.current?.weather_code) || (t != null && t <= 0.5)) return 'snow'
+    return 'rain'
+  }
+  if (mix > 0 && mix >= snow && mix >= rain) return 'mix'
+  return snow >= rain ? 'snow' : 'rain'
+}
+
 /**
  * Build “Rain starts ~3:40 · ~2 mm by 5” style guidance for the next ~6 hours.
  */
@@ -47,13 +93,19 @@ export function precipTiming(weather: WeatherData, units: Units = 'metric'): Pre
   const tz = weather.timezone
   const now = Date.now()
   const windowEnd = now + 6 * 3600_000
-  const snowy = isSnowyCode(weather.current?.weather_code)
+  const kindAhead = precipKindAhead(weather, 6)
+  const snowy = isSnowyCode(weather.current?.weather_code) || kindAhead === 'snow'
   const kindWord = (() => {
     if (snowy) return fr ? 'Neige' : 'Snow'
-    const temp = weather.current?.temperature_2m
-    if (temp != null && temp <= 0.5) return fr ? 'Précip. hivernales' : 'Wintry precip'
+    if (kindAhead === 'mix') return fr ? 'Précip. hivernales' : 'Wintry mix'
     return fr ? 'Pluie' : 'Rain'
   })()
+  /** "Showers" in summer, "Flurries" when it would fall as snow */
+  const showers = snowy
+    ? { en: 'Flurries', enLow: 'flurries', fr: 'Averses de neige', frLow: 'averses de neige' }
+    : kindAhead === 'mix'
+      ? { en: 'Wintry mix', enLow: 'wintry mix', fr: 'Précip. hivernales', frLow: 'précip. hivernales' }
+      : { en: 'Showers', enLow: 'showers', fr: 'Averses', frLow: 'averses' }
   const amtUnit = snowy ? snowUnit(units) : precipUnit(units)
   const fmtAmt = (n: number) =>
     snowy ? formatSnowAmount(n, units) : formatPrecipAmount(n, units)
@@ -179,8 +231,8 @@ export function precipTiming(weather: WeatherData, units: Units = 'metric'): Pre
             ? `${kindWord} maintenant${next3hMm >= 0.2 ? ` · ~${fmtAmt(next3hMm)} ${amtUnit} / 3 h` : ''}`
             : `${kindWord} now${next3hMm >= 0.2 ? ` · ~${fmtAmt(next3hMm)} ${amtUnit} / 3h` : ''}`
           : fr
-            ? `Averses bientôt (${Math.round(slots[0].pop || maxPop)} %)`
-            : `Showers soon (${Math.round(slots[0].pop || maxPop)}%)`,
+            ? `${showers.fr} bientôt (${Math.round(slots[0].pop || maxPop)} %)`
+            : `${showers.en} soon (${Math.round(slots[0].pop || maxPop)}%)`,
       level: heavyNow || next3hMm >= 1 ? 'wet' : 'maybe',
       startMins: 0,
       next3hMm,
@@ -232,12 +284,12 @@ export function precipTiming(weather: WeatherData, units: Units = 'metric'): Pre
 
   return {
     sentence: fr
-      ? `Surtout sec, faible risque d’averses (jusqu’à ${Math.round(maxPop)} %).`
-      : `Mostly dry, small chance of showers (up to ${Math.round(maxPop)}%).`,
+      ? `Surtout sec, faible risque (${showers.frLow}, jusqu’à ${Math.round(maxPop)} %).`
+      : `Mostly dry, small chance of ${showers.enLow} (up to ${Math.round(maxPop)}%).`,
     short: maxPop >= 30
       ? fr
-        ? `Faible risque d’averses (${Math.round(maxPop)} %)`
-        : `Slight shower chance (${Math.round(maxPop)}%)`
+        ? `Faible risque — ${showers.frLow} (${Math.round(maxPop)} %)`
+        : `Slight chance of ${showers.enLow} (${Math.round(maxPop)}%)`
       : fr
         ? 'Surtout sec'
         : 'Mostly dry',

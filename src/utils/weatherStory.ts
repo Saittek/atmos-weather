@@ -9,7 +9,7 @@ import {
 import { isDaytimeNow } from './daylight'
 import type { AirQualityData } from '../api/types'
 import { willIGetWet } from './wetSummary'
-import { precipTimingShort } from './precipTiming'
+import { precipTimingShort, hourPrecipKind } from './precipTiming'
 import { todayRange } from './todayRange'
 import { resolvePrecipKind } from './precipKind'
 import { detectLocale } from '../i18n/messages'
@@ -139,13 +139,19 @@ export function nextPrecipLabel(weather: WeatherData): string | null {
     const mm = h.precipitation[i] ?? 0
     const pop = h.precipitation_probability[i] ?? 0
     if (mm >= 0.2 || pop >= 50) {
+      const kind = hourPrecipKind(weather, i)
       const mins = Math.max(0, Math.round((ms - now) / 60000))
-      if (mins < 45) return mm >= 0.2 ? 'Rain in the next hour' : `Showers possible soon (${pop}%)`
+      if (mins < 45) {
+        if (kind === 'snow') return mm >= 0.2 ? 'Snow in the next hour' : `Flurries possible soon (${pop}%)`
+        if (kind === 'mix') return mm >= 0.2 ? 'Wintry mix in the next hour' : `Wintry mix possible soon (${pop}%)`
+        return mm >= 0.2 ? 'Rain in the next hour' : `Showers possible soon (${pop}%)`
+      }
       const label = new Date(ms).toLocaleTimeString(undefined, {
         hour: 'numeric',
         timeZone: tz,
       })
-      return `Next rain risk ~${label}`
+      const word = kind === 'snow' ? 'snow' : kind === 'mix' ? 'wintry mix' : 'rain'
+      return `Next ${word} chance ~${label}`
     }
   }
   return null
