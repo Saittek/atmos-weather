@@ -23,21 +23,13 @@ import { TabBar } from './TabBar'
 import { DayDetail } from './DayDetail'
 import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
-import { DesktopHome, HourList } from './DesktopHome'
+import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
 import './solara-home.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 const compass = (deg: number) => COMPASS[Math.round(((deg % 360) + 360) / 45) % 8]
-
-function aqiLabel(aqi: number) {
-  if (aqi <= 50) return 'Good'
-  if (aqi <= 100) return 'Moderate'
-  if (aqi <= 150) return 'Sensitive'
-  if (aqi <= 200) return 'Unhealthy'
-  return 'Very poor'
-}
 
 function minutesAgo(ts: number | null) {
   if (!ts) return null
@@ -162,10 +154,13 @@ function Sheet({
   title,
   onClose,
   children,
+  top = false,
 }: {
   title: string
   onClose: () => void
   children: React.ReactNode
+  /** Drop down from the top (search), so the keyboard never covers the results */
+  top?: boolean
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -173,7 +168,7 @@ function Sheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="sx-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`sx-sheet-wrap${top ? ' is-top' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="sx-sheet-scrim" aria-label="Close" onClick={onClose} />
       <div className="sx-sheet">
         <div className="sx-sheet-head">
@@ -237,7 +232,7 @@ function SearchSheet({
   const saved = [...(home ? [home] : []), ...favorites.filter((f) => f.id !== home?.id)]
 
   return (
-    <Sheet title="Change location" onClose={onClose}>
+    <Sheet title="Change location" onClose={onClose} top>
       <label className="sx-field">
         <Icon.search size={18} />
         <span className="sx-sr">Search for a city</span>
@@ -277,9 +272,93 @@ function SearchSheet({
   )
 }
 
+/* ---------- Saved places ---------- */
+
+function samePlace(a: LocationResult | null | undefined, b: LocationResult | null | undefined): boolean {
+  if (!a || !b) return false
+  return Math.abs(a.latitude - b.latitude) < 0.01 && Math.abs(a.longitude - b.longitude) < 0.01
+}
+
+function PlacesSheet({
+  onClose,
+  current,
+  home,
+  favorites,
+  isSaved,
+  onToggle,
+  onPick,
+  onSearch,
+}: {
+  onClose: () => void
+  current: LocationResult | null
+  home: LocationResult | null
+  favorites: LocationResult[]
+  isSaved: boolean
+  onToggle: (l: LocationResult) => void
+  onPick: (l: LocationResult) => void
+  onSearch: () => void
+}) {
+  const currentIsHome = samePlace(current, home)
+  const list = favorites.filter((f) => !samePlace(f, home))
+  return (
+    <Sheet title="Saved places" onClose={onClose}>
+      {current && !currentIsHome && (
+        <button type="button" className={`sx-save${isSaved ? ' is-saved' : ''}`} onClick={() => onToggle(current)}>
+          <Icon.star filled={isSaved} />
+          <span>
+            {isSaved ? (
+              <>
+                <strong>{current.name}</strong> is saved · tap to remove
+              </>
+            ) : (
+              <>
+                Save <strong>{current.name}</strong>
+              </>
+            )}
+          </span>
+        </button>
+      )}
+      {home && (
+        <>
+          <p className="sx-label">Home</p>
+          <button type="button" className={`sx-row${currentIsHome ? ' is-current' : ''}`} onClick={() => onPick(home)}>
+            <Icon.pin />
+            <span className="sx-row-main">{formatLocationLabel(home)}</span>
+            {currentIsHome && <span className="sx-tag">Showing</span>}
+          </button>
+        </>
+      )}
+      <p className="sx-label">Saved</p>
+      {list.length === 0 ? (
+        <p className="sx-muted">No saved places yet. Search for a place, then tap the star to keep it here.</p>
+      ) : (
+        list.map((f) => {
+          const showing = samePlace(f, current)
+          return (
+            <div key={`${f.id}-${f.latitude}`} className={`sx-place-row${showing ? ' is-current' : ''}`}>
+              <button type="button" className="sx-row" onClick={() => onPick(f)}>
+                <Icon.pin />
+                <span className="sx-row-main">{formatLocationLabel(f)}</span>
+                {showing && <span className="sx-tag">Showing</span>}
+              </button>
+              <button type="button" className="sx-round" aria-label={`Remove ${f.name} from saved places`} onClick={() => onToggle(f)}>
+                <Icon.star filled />
+              </button>
+            </div>
+          )
+        })
+      )}
+      <button type="button" className="sx-row sx-row-add" onClick={onSearch}>
+        <Icon.search size={18} />
+        <span>Find a place to save</span>
+      </button>
+    </Sheet>
+  )
+}
+
 /* ---------- Page ---------- */
 
-type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours' | 'day'
+type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours' | 'day' | 'places'
 
 export function HomePage() {
   const w = useWeather()
@@ -409,9 +488,14 @@ export function HomePage() {
               {w.offline ? 'Offline · showing saved data' : w.refreshing ? 'Refreshing…' : updated ?? ' '}
             </button>
           </div>
-          <button type="button" className="sx-round sx-glass" aria-label="Change location" onClick={() => setSheet('search')}>
-            <Icon.search />
-          </button>
+          <div className="sx-top-actions">
+            <button type="button" className="sx-round sx-glass" aria-label="Saved places" onClick={() => setSheet('places')}>
+              <Icon.places />
+            </button>
+            <button type="button" className="sx-round sx-glass" aria-label="Change location" onClick={() => setSheet('search')}>
+              <Icon.search />
+            </button>
+          </div>
         </header>
 
         {!view && (
@@ -517,42 +601,19 @@ export function HomePage() {
               </div>
             </section>
 
-            <section className="sx-tiles sx-mob" aria-label="Details">
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">Wind</span>
-                <span className="sx-tile-v">{view.wind}</span>
-                <span className="sx-tile-s">
-                  {view.windDir}
-                  {view.gust > 0 ? ` · gusts ${formatSpeed(view.gust, units).split(' ')[0]}` : ''}
-                </span>
+            <section className="sx-card sx-glass sx-days" aria-label={`${view.days.length}-day forecast`}>
+              <div className="sx-days-head">
+                <span className="sx-label">{view.days.length}-day forecast</span>
               </div>
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">Air quality</span>
-                <span className="sx-tile-v">{view.aqi != null ? aqiLabel(view.aqi) : '—'}</span>
-                <span className="sx-tile-s">{view.aqi != null ? `AQI ${Math.round(view.aqi)}` : 'No data'}</span>
-              </div>
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">{view.sun?.label ?? 'Sun'}</span>
-                <span className="sx-tile-v">{view.sun?.time.replace(/\s?[AP]M$/i, '') ?? '—'}</span>
-                <span className="sx-tile-s">{view.sun?.time.match(/[AP]M$/i)?.[0] ?? ' '}</span>
-              </div>
+              <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
             </section>
 
-            <section className="sx-card sx-glass sx-days" aria-label="Forecast">
-              <div className="sx-days-head">
-                <span className="sx-label">{Math.min(4, view.days.length)}-day forecast</span>
-                {view.days.length > 4 && (
-                  <button type="button" className="sx-link" onClick={() => setSheet('days')}>
-                    Tap for {view.days.length} days <Icon.chevron />
-                  </button>
-                )}
+            {weather && (
+              <div className="sx-mob sx-conds-wrap">
+                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
               </div>
-              <DayList
-                rows={view.days.slice(0, 4)}
-                units={units}
-                onPick={(r) => pickDay(r, view.days.indexOf(r))}
-              />
-            </section>
+            )}
+
 
             {/* Wide screens: the full forecast sits beside everything else */}
             <section className="sx-card sx-glass sx-days-full" aria-label={`${view.days.length}-day forecast`}>
@@ -588,6 +649,22 @@ export function HomePage() {
         <Sheet title="Next 72 hours" onClose={() => setSheet(null)}>
           <HourList w={weather} units={units} />
         </Sheet>
+      )}
+
+      {sheet === 'places' && (
+        <PlacesSheet
+          onClose={() => setSheet(null)}
+          current={location ?? null}
+          home={w.homeLocation}
+          favorites={w.favorites}
+          isSaved={w.isFavorite(location ?? null)}
+          onToggle={(l) => w.toggleFavorite(l)}
+          onPick={(l) => {
+            setSheet(null)
+            void w.loadForLocation(l)
+          }}
+          onSearch={() => setSheet('search')}
+        />
       )}
 
       {sheet === 'search' && (

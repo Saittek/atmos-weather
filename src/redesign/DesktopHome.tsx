@@ -292,21 +292,6 @@ export function DesktopHome({
 }) {
   const c = w.current
   const hours = buildHours(w, 13)
-  const idx = currentHourIndex(w)
-  const h = w.hourly
-  const pressPast = h.pressure_msl?.[Math.max(0, idx - 3)]
-  const trend = pressPast == null ? '' : c.pressure_msl - pressPast > 0.8 ? '↑' : c.pressure_msl - pressPast < -0.8 ? '↓' : '→'
-  const trendWord = trend === '↑' ? 'Rising' : trend === '↓' ? 'Falling' : trend ? 'Steady' : ''
-  const dew = h.dew_point_2m?.[idx] ?? c.temperature_2m - (100 - c.relative_humidity_2m) / 5
-  const vis = h.visibility?.[idx]
-  const uv = h.uv_index?.[idx] ?? 0
-  const uvMax = w.daily.uv_index_max?.[0] ?? uv
-  const moon = moonPhase()
-  const sunrise = w.daily.sunrise?.[0]
-  const sunset = w.daily.sunset?.[0]
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-  const press = formatPressure(c.pressure_msl, units === 'metric' ? 'metric' : 'imperial')
-  const pressMetric = units === 'metric' ? `${(c.pressure_msl / 10).toFixed(1)} kPa` : press
 
   return (
     <div className="dk">
@@ -357,85 +342,144 @@ export function DesktopHome({
         <p className="dk-summary sx-glass">{hourlySummary(hours)}</p>
       </section>
 
-      <section className="dk-conds" aria-label="Today's conditions">
-        <h2>Today’s conditions</h2>
-        <div className="dk-tiles">
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">{today}</span>
-            <div className="dk-art">
-              <MoonDisc phase={moon.phase} />
-            </div>
-            <span className="dk-s">{moon.name}</span>
-            <div className="dk-sun">
-              <span>
-                Sunrise<b>{sunrise ? formatTime(sunrise, w.timezone) : '—'}</b>
-              </span>
-              <span>
-                Sunset<b>{sunset ? formatTime(sunset, w.timezone) : '—'}</b>
-              </span>
-            </div>
-          </div>
+      <ConditionsTiles w={w} units={units} />
+    </div>
+  )
+}
 
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">Wind</span>
-            <span className="dk-v">
-              {formatSpeed(c.wind_speed_10m, units)} <small>{compass(c.wind_direction_10m)}</small>
+/* ---------- Today's conditions (desktop grid, phone swipe row) ---------- */
+
+function aqiWord(aqi: number) {
+  if (aqi <= 50) return 'Good'
+  if (aqi <= 100) return 'Moderate'
+  if (aqi <= 150) return 'Sensitive'
+  if (aqi <= 200) return 'Unhealthy'
+  return 'Very poor'
+}
+
+export function ConditionsTiles({
+  w,
+  units,
+  aqi,
+  className,
+}: {
+  w: WeatherData
+  units: Units
+  /** US AQI; adds an air quality card when given */
+  aqi?: number | null
+  className?: string
+}) {
+  const c = w.current
+  const idx = currentHourIndex(w)
+  const h = w.hourly
+  const pressPast = h.pressure_msl?.[Math.max(0, idx - 3)]
+  const trend = pressPast == null ? '' : c.pressure_msl - pressPast > 0.8 ? '↑' : c.pressure_msl - pressPast < -0.8 ? '↓' : '→'
+  const trendWord = trend === '↑' ? 'Rising' : trend === '↓' ? 'Falling' : trend ? 'Steady' : ''
+  const dew = h.dew_point_2m?.[idx] ?? c.temperature_2m - (100 - c.relative_humidity_2m) / 5
+  const vis = h.visibility?.[idx]
+  const uv = h.uv_index?.[idx] ?? 0
+  const uvMax = w.daily.uv_index_max?.[0] ?? uv
+  const moon = moonPhase()
+  const sunrise = w.daily.sunrise?.[0]
+  const sunset = w.daily.sunset?.[0]
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  const press = formatPressure(c.pressure_msl, units === 'metric' ? 'metric' : 'imperial')
+  const pressMetric = units === 'metric' ? `${(c.pressure_msl / 10).toFixed(1)} kPa` : press
+
+  return (
+    <section className={`dk-conds${className ? ` ${className}` : ''}`} aria-label="Today's conditions">
+      <h2>Today’s conditions</h2>
+      <div className="dk-tiles">
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">{today}</span>
+          <div className="dk-art">
+            <MoonDisc phase={moon.phase} />
+          </div>
+          <span className="dk-s">{moon.name}</span>
+          <div className="dk-sun">
+            <span>
+              Sunrise<b>{sunrise ? formatTime(sunrise, w.timezone) : '—'}</b>
             </span>
-            <div className="dk-art">
-              <WindArt kmh={c.wind_speed_10m} lat={w.latitude} coldNow={c.temperature_2m <= 1} />
-            </div>
-            <span className="dk-s">Gusts {formatSpeed(c.wind_gusts_10m, units)}</span>
-          </div>
-
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">Pressure</span>
-            <span className="dk-v">
-              {pressMetric} <small>{trend}</small>
+            <span>
+              Sunset<b>{sunset ? formatTime(sunset, w.timezone) : '—'}</b>
             </span>
-            <div className="dk-art">
-              <PressureGauge hpa={c.pressure_msl} />
-            </div>
-            <span className="dk-s">{trendWord ? `${trendWord} over 3 hours` : 'Sea level'}</span>
-          </div>
-
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">Humidity</span>
-            <span className="dk-v">{Math.round(c.relative_humidity_2m)}%</span>
-            <div className="dk-art dk-art-row">
-              <HumidityDrop pct={c.relative_humidity_2m} />
-              <ul className="dk-scale" aria-hidden="true">
-                {['Muggy', 'Humid', 'Comfortable', 'Dry'].map((x) => (
-                  <li key={x} className={humidWord(dew) === x ? 'is-on' : ''}>
-                    {x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <span className="dk-s">Dew point {t(dew, units)}°</span>
-          </div>
-
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">Visibility</span>
-            <span className="dk-v">{vis != null ? formatDistance(vis, units) : '—'}</span>
-            <div className="dk-art">
-              <VisibilityArt meters={vis ?? 24000} />
-            </div>
-            <span className="dk-s">{vis == null ? ' ' : vis >= 10000 ? 'Clear view' : vis >= 4000 ? 'Some haze' : vis >= 1000 ? 'Reduced' : 'Very poor'}</span>
-          </div>
-
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">UV index</span>
-            <span className="dk-v">
-              {Math.round(uv)} <small>{uvWord(uv)}</small>
-            </span>
-            <div className="dk-art">
-              <UvScale uv={uv} />
-            </div>
-            <span className="dk-s">Today’s peak {Math.round(uvMax)} · {uvWord(uvMax)}</span>
           </div>
         </div>
-      </section>
-    </div>
+
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">Wind</span>
+          <span className="dk-v">
+            {formatSpeed(c.wind_speed_10m, units)} <small>{compass(c.wind_direction_10m)}</small>
+          </span>
+          <div className="dk-art">
+            <WindArt kmh={c.wind_speed_10m} lat={w.latitude} coldNow={c.temperature_2m <= 1} />
+          </div>
+          <span className="dk-s">Gusts {formatSpeed(c.wind_gusts_10m, units)}</span>
+        </div>
+
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">Pressure</span>
+          <span className="dk-v">
+            {pressMetric} <small>{trend}</small>
+          </span>
+          <div className="dk-art">
+            <PressureGauge hpa={c.pressure_msl} />
+          </div>
+          <span className="dk-s">{trendWord ? `${trendWord} over 3 hours` : 'Sea level'}</span>
+        </div>
+
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">Humidity</span>
+          <span className="dk-v">{Math.round(c.relative_humidity_2m)}%</span>
+          <div className="dk-art dk-art-row">
+            <HumidityDrop pct={c.relative_humidity_2m} />
+            <ul className="dk-scale" aria-hidden="true">
+              {['Muggy', 'Humid', 'Comfortable', 'Dry'].map((x) => (
+                <li key={x} className={humidWord(dew) === x ? 'is-on' : ''}>
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <span className="dk-s">Dew point {t(dew, units)}°</span>
+        </div>
+
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">Visibility</span>
+          <span className="dk-v">{vis != null ? formatDistance(vis, units) : '—'}</span>
+          <div className="dk-art">
+            <VisibilityArt meters={vis ?? 24000} />
+          </div>
+          <span className="dk-s">{vis == null ? ' ' : vis >= 10000 ? 'Clear view' : vis >= 4000 ? 'Some haze' : vis >= 1000 ? 'Reduced' : 'Very poor'}</span>
+        </div>
+
+        <div className="dk-tile sx-glass">
+          <span className="dk-k">UV index</span>
+          <span className="dk-v">
+            {Math.round(uv)} <small>{uvWord(uv)}</small>
+          </span>
+          <div className="dk-art">
+            <UvScale uv={uv} />
+          </div>
+          <span className="dk-s">Today’s peak {Math.round(uvMax)} · {uvWord(uvMax)}</span>
+        </div>
+        {aqi != null && (
+          <div className="dk-tile sx-glass">
+            <span className="dk-k">Air quality</span>
+            <span className="dk-v">
+              {Math.round(aqi)} <small>{aqiWord(aqi)}</small>
+            </span>
+            <div className="dk-art">
+              <div className="dk-uv" aria-hidden="true">
+                <div className="dk-uv-bar dk-aqi-bar" />
+                <div className="dk-uv-dot" style={{ left: `${Math.min(100, (aqi / 300) * 100)}%` }} />
+              </div>
+            </div>
+            <span className="dk-s">{aqi <= 50 ? 'Fresh air' : aqi <= 100 ? 'Fine for most people' : 'Limit time outside'}</span>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 

@@ -88,6 +88,13 @@ export function WxIcon({ code, isDay = true, size = 22 }: { code: number; isDay?
 export const Icon = {
   pin: ({ size = 16 }: P) =>
     svg(size, <><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>),
+  star: ({ size = 20, filled = false }: P & { filled?: boolean }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? '#FFD76A' : 'none'} stroke={filled ? '#FFD76A' : 'currentColor'} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+    </svg>
+  ),
+  places: ({ size = 20 }: P) =>
+    svg(size, <><path d="M9 20s-5-4.4-5-8.2A5 5 0 0 1 14 11.8C14 15.6 9 20 9 20z" /><circle cx="9" cy="11.6" r="1.7" /><path d="M14.5 5.2A5 5 0 0 1 20 10c0 2.4-1.9 5-3.4 6.6" /></>),
   search: ({ size = 20 }: P) => svg(size, <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>),
   sparkle: ({ size = 18 }: P) =>
     svg(size, <path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z" />, '#FFD27A'),

@@ -47,6 +47,14 @@ export async function initNativeShell(): Promise<void> {
   try {
     const { Keyboard } = await import('@capacitor/keyboard')
     await Keyboard.setAccessoryBarVisible({ isVisible: true })
+    // Sheets sit above the keyboard: CSS reads --sx-kb (fixed layers ignore the body resize)
+    const root = document.documentElement
+    await Keyboard.addListener('keyboardWillShow', (info) => {
+      root.style.setProperty('--sx-kb', `${Math.max(0, info.keyboardHeight)}px`)
+    })
+    await Keyboard.addListener('keyboardWillHide', () => {
+      root.style.setProperty('--sx-kb', '0px')
+    })
   } catch {
     /* ignore */
   }
