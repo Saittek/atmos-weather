@@ -11,6 +11,7 @@ import { willIGetWet } from '../utils/wetSummary'
 import { precipTimingShort } from '../utils/precipTiming'
 import { buildStargazeBrief, gradeLabel } from '../utils/stargaze'
 import { isIOS, isNativeApp } from './native'
+import { formatHour, formatWeekday, parseWeatherLocal } from '../utils/format'
 
 export interface WidgetSnapshotPayload {
   placeName: string
@@ -39,6 +40,84 @@ export interface WidgetSnapshotPayload {
   /** Tonight stargaze score 0–100 when available */
   stargazeScore?: number
   stargazeLabel?: string
+  /** 1 when it's daytime at the place right now (picks the sky colours) */
+  isDay?: number
+  /** Next ~12 hours; the widget drops hours that have passed */
+  hours?: WidgetHour[]
+  /** Today plus the next few days */
+  days?: WidgetDay[]
+}
+
+export interface WidgetHour {
+  /** Epoch seconds at the start of the hour */
+  t: number
+  /** Short label in the place's time, e.g. "7pm" */
+  l: string
+  code: number
+  tempC: number
+  pop?: number
+  isDay?: number
+}
+
+export interface WidgetDay {
+  /** "Today", "Fri", … */
+  l: string
+  code: number
+  hiC: number
+  loC: number
+  pop?: number
+}
+
+function num(v: unknown): number | undefined {
+  const n = Number(v)
+  return v != null && Number.isFinite(n) ? n : undefined
+}
+
+function roundOpt(n: number | undefined): number | undefined {
+  return n == null ? undefined : Math.round(n)
+}
+
+function buildWidgetHours(weather: WeatherData, count = 12): WidgetHour[] {
+  const h = weather.hourly
+  if (!h?.time?.length) return []
+  const now = Date.now()
+  const s = h.time.findIndex((iso) => parseWeatherLocal(iso, weather.timezone) > now - 3600_000)
+  if (s < 0) return []
+  const out: WidgetHour[] = []
+  for (let i = s; i < h.time.length && out.length < count; i++) {
+    const temp = num(h.temperature_2m?.[i])
+    const code = num(h.weather_code?.[i])
+    if (temp == null || code == null) continue
+    out.push({
+      t: Math.round(parseWeatherLocal(h.time[i], weather.timezone) / 1000),
+      l: formatHour(h.time[i], weather.timezone).replace(/\s/g, '').toLowerCase(),
+      code: Math.round(code),
+      tempC: temp,
+      pop: roundOpt(num(h.precipitation_probability?.[i])),
+      isDay: h.is_day?.[i] === 0 ? 0 : 1,
+    })
+  }
+  return out
+}
+
+function buildWidgetDays(weather: WeatherData, start: number, count = 6): WidgetDay[] {
+  const d = weather.daily
+  if (!d?.time?.length) return []
+  const out: WidgetDay[] = []
+  for (let i = start; i < d.time.length && out.length < count; i++) {
+    const hi = num(d.temperature_2m_max?.[i])
+    const lo = num(d.temperature_2m_min?.[i])
+    const code = num(d.weather_code?.[i])
+    if (hi == null || lo == null || code == null) continue
+    out.push({
+      l: i === start ? 'Today' : formatWeekday(d.time[i], weather.timezone),
+      code: Math.round(code),
+      hiC: hi,
+      loC: lo,
+      pop: roundOpt(num(d.precipitation_probability_max?.[i])),
+    })
+  }
+  return out
 }
 
 function buildDayHint(opts: {
@@ -196,6 +275,9 @@ export function buildWidgetSnapshot(
     }),
     stargazeScore,
     stargazeLabel,
+    isDay: weather.current?.is_day === 0 ? 0 : 1,
+    hours: buildWidgetHours(weather),
+    days: buildWidgetDays(weather, ti),
   }
 }
 
