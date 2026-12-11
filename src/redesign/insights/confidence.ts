@@ -101,17 +101,18 @@ export function judgeConfidence(days: ModelDay[][], fmtTemp: (c: number) => stri
     if (snowy && snowRange) {
       const lo = Math.round(snowRange[0])
       const hi = Math.max(lo, Math.round(snowRange[1]))
-      return lo === hi ? `about ${hi} cm of snow` : `${lo}–${hi} cm of snow`
+      return lo === hi ? `about ${hi} cm of snow` : lo === 0 ? `up to ${hi} cm of snow` : `${lo}–${hi} cm of snow`
     }
     if (precipRange) {
       const lo = Math.round(precipRange[0])
       const hi = Math.max(lo, Math.round(precipRange[1]))
-      return hi <= 1 ? 'a little rain' : lo === hi ? `about ${hi} mm of rain` : `${lo}–${hi} mm of rain`
+      return hi <= 1 ? 'a little rain' : lo === hi ? `about ${hi} mm of rain` : lo === 0 ? `up to ${hi} mm of rain` : `${lo}–${hi} mm of rain`
     }
     return null
   })()
 
-  const highs = `highs ${fmtTemp(hiRange[0])} to ${fmtTemp(hiRange[1])}`
+  const highs =
+    fmtTemp(hiRange[0]) === fmtTemp(hiRange[1]) ? `high near ${fmtTemp(hiRange[1])}` : `highs ${fmtTemp(hiRange[0])} to ${fmtTemp(hiRange[1])}`
   let headline: string
   let detail: string
   if (level === 'high') {
@@ -126,7 +127,7 @@ export function judgeConfidence(days: ModelDay[][], fmtTemp: (c: number) => stri
     headline = 'Models split'
     detail = anyWet
       ? `Only ${wetVotes} of ${counted.length} expect precipitation ${dayWord}${amount ? ` (up to ${amount.replace(/^[\d.]+–/, '')})` : ''}; ${highs}.`
-      : `Big spread in ${dayWord}'s ${highs}. Expect changes.`
+      : `Big spread in ${dayWord}'s temperatures (${highs}). Expect changes.`
   }
   return { level, headline, detail, day: useTomorrow ? 'tomorrow' : 'today', hiRange, precipRange, snowRange, wetVotes, models }
 }

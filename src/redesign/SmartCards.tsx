@@ -120,7 +120,10 @@ export function SmartCards({
 }) {
   const [extras] = useExtras()
   const fmt = (c: number) => `${t(c, units)}°`
-  const winter = useMemo(() => winterInsights(w, fmt), [w, units]) // eslint-disable-line react-hooks/exhaustive-deps
+  const winter = useMemo(
+    () => winterInsights(w, fmt, Date.now(), (k) => (units === 'imperial' ? `${Math.round(k * 0.621)} mph` : `${Math.round(k)} km/h`)),
+    [w, units], // eslint-disable-line react-hooks/exhaustive-deps
+  ) // eslint-disable-line react-hooks/exhaustive-deps
   const windows = useMemo(
     () =>
       extras.activities
