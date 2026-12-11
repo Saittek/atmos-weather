@@ -444,11 +444,14 @@ workflows:
           if [ "$STATUS" -ne 0 ]; then
             echo ""
             echo "=== ARCHIVE FAILED (exit $STATUS) — error lines ==="
-            grep -iE "error:|fatal error|Provisioning|CodeSign|No profiles|requires a provisioning|entitlement|App Group|does not support|failed with|undefined symbol|cannot find|package |SwiftCompile|Command .* failed|errSec|identity" \
-              "$LOG" | tail -n 100 || true
+            echo "--- Swift/compiler errors (file:line) ---"
+            grep -E "^/.*:[0-9]+:[0-9]+: (error|fatal error):" -A3 "$LOG" | cut -c1-300 | head -n 120 || true
+            echo "--- other signals ---"
+            grep -iE "error:|fatal error|Provisioning|CodeSign|No profiles|requires a provisioning|entitlement|App Group|does not support|failed with|undefined symbol|cannot find|package |Command .* failed|errSec|identity" \
+              "$LOG" | cut -c1-300 | tail -n 60 || true
             echo ""
-            echo "=== Last 100 lines of archive log ==="
-            tail -n 100 "$LOG" || true
+            echo "=== Last 40 lines of archive log ==="
+            tail -n 40 "$LOG" | cut -c1-300 || true
             echo ""
             echo "Common fixes for exit 65:"
             echo "  1) SPM: CapApp-SPM package identities (scripts/fix-ios-spm-paths.mjs)"
