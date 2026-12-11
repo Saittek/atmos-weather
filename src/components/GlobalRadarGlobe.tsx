@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import '../lib/maplibreWorker'
 import {
   loadGlobalRadarLoop,
   rainViewerTileUrl,
@@ -205,7 +206,7 @@ function buildStyle(basemap: BasemapDef) {
       type: 'raster',
       tiles: basemap.labels,
       tileSize: 256,
-      attribution: '© CARTO',
+      attribution: '© Esri',
       maxzoom: 12,
     }
     layers.push({
@@ -2029,7 +2030,7 @@ export function GlobalRadarGlobe({
           tiles: def.labels,
           tileSize: 256,
           maxzoom: 12,
-          attribution: '© CARTO',
+          attribution: '© Esri',
         })
         map.addLayer({
           id: 'labels',
