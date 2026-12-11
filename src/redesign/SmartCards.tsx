@@ -142,13 +142,15 @@ export function SmartCards({
   return (
     <div className="sx-smart">
       {heads.length > 0 && (
-        <section className="sx-insights" aria-label="Heads-up">
+        <section className={`sx-insights is-n${Math.min(heads.length, 5)}`} aria-label="Heads-up">
           {heads.map((x) => (
             <InsightCard key={x.id} x={x} />
           ))}
         </section>
       )}
 
+      <div className={`sx-smart-row${windows.length > 0 ? ' has-best' : ''}`}>
+      <div className="sx-smart-col">
       {confidence && (
         <button type="button" className={`sx-card sx-glass sx-conf is-${confidence.level}`} onClick={() => onOpen('models')}>
           <span className="sx-conf-meter" aria-hidden="true">
@@ -163,6 +165,26 @@ export function SmartCards({
           </span>
         </button>
       )}
+
+      {score?.yesterday && (
+        <button type="button" className="sx-card sx-glass sx-score" onClick={() => onOpen('almanac')}>
+          <XIcon name="target" />
+          <span>
+            <span className="sx-label">How Solara did yesterday</span>
+            <strong>
+              {Math.abs(Math.round(score.yesterday.forecastHi - score.yesterday.actualHi)) === 0
+                ? `High was spot on at ${fmt(score.yesterday.actualHi)}`
+                : `High was ${fmt(score.yesterday.actualHi)}, forecast said ${fmt(score.yesterday.forecastHi)}`}
+            </strong>
+            {score.avgError != null && score.days >= 3 && (
+              <span className="sx-insight-d">
+                Off by {(units === 'imperial' ? score.avgError * 1.8 : score.avgError).toFixed(1)}° on average over {score.days} days
+              </span>
+            )}
+          </span>
+        </button>
+      )}
+      </div>
 
       {windows.length > 0 && (
         <section className="sx-card sx-glass sx-best" aria-label="Best time today">
@@ -185,24 +207,8 @@ export function SmartCards({
         </section>
       )}
 
-      {score?.yesterday && (
-        <button type="button" className="sx-card sx-glass sx-score" onClick={() => onOpen('almanac')}>
-          <XIcon name="target" />
-          <span>
-            <span className="sx-label">How Solara did yesterday</span>
-            <strong>
-              {Math.abs(Math.round(score.yesterday.forecastHi - score.yesterday.actualHi)) === 0
-                ? `High was spot on at ${fmt(score.yesterday.actualHi)}`
-                : `High was ${fmt(score.yesterday.actualHi)}, forecast said ${fmt(score.yesterday.forecastHi)}`}
-            </strong>
-            {score.avgError != null && score.days >= 3 && (
-              <span className="sx-insight-d">
-                Off by {(units === 'imperial' ? score.avgError * 1.8 : score.avgError).toFixed(1)}° on average over {score.days} days
-              </span>
-            )}
-          </span>
-        </button>
-      )}
+
+      </div>
 
       <section className="sx-tools" aria-label="Tools">
         <button type="button" className="sx-tool sx-glass" onClick={() => onOpen('trip')}>

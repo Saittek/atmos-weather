@@ -1,6 +1,6 @@
 /* ---------- Solara extras: insights, confidence, best time, tools, sheets ---------- */
 
-.sx-smart { display: flex; flex-direction: column; gap: 12px; }
+.sx-smart, .sx-smart-row, .sx-smart-col { display: flex; flex-direction: column; gap: 12px; }
 .sx-insights { display: flex; flex-direction: column; gap: 10px; }
 .sx-insight-d { display: block; font-size: 14px; line-height: 19px; color: var(--sx-muted); margin-top: 2px; font-weight: 400; }
 
@@ -111,11 +111,21 @@
 
 .sx-sharebody img { width: 100%; border-radius: 16px; display: block; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); -webkit-touch-callout: default; }
 
-/* Wide screens: tools and cards in a grid under the main layout */
+/* Wide screens: every row runs the full width, matching Today's conditions above */
 @media (min-width: 1024px) {
-  .sx-smart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-  .sx-insights { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .sx-tools { grid-column: 1 / -1; }
+  .sx-smart { gap: 20px; }
+  /* Heads-up cards in balanced rows: 1 → full, 2 → halves, 3 → thirds, 4 → 2 × 2 */
+  .sx-insights { display: grid; gap: 20px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sx-insights.is-n1 { grid-template-columns: 1fr; }
+  .sx-insights.is-n2, .sx-insights.is-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Confidence (+ yesterday) on the left, Best time on the right, same height */
+  .sx-smart-row { display: grid; grid-template-columns: 1fr; gap: 20px; }
+  .sx-smart-row.has-best { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .sx-smart-col { gap: 20px; }
+  .sx-smart-row.has-best .sx-smart-col > * { flex: 1; }
+  .sx-smart-row:not(:has(.sx-smart-col > *)) { grid-template-columns: 1fr; }
+  .sx-smart-col:empty { display: none; }
+  .sx-tools { gap: 20px; }
   .sx-tool { min-height: 64px; flex-direction: row; font-size: 14px; }
   .sx-scrub { display: none; }
 }
