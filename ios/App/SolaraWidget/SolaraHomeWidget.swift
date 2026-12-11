@@ -258,9 +258,15 @@ extension Color {
 /// Tiny deterministic random so the sky doesn't reshuffle on every refresh
 private struct SkyRandom {
     var state: UInt64
-    mutating func next() -> Double {
+    /// 0…1 as CGFloat so the drawing math stays in one number type (fast to type-check)
+    mutating func next() -> CGFloat {
         state = state &* 6364136223846793005 &+ 1442695040888963407
-        return Double((state >> 33) & 0xFFFFFF) / Double(0xFFFFFF)
+        return CGFloat((state >> 33) & 0xFFFFFF) / CGFloat(0xFFFFFF)
+    }
+
+    /// 0…1 as Double, for opacities
+    mutating func unit() -> Double {
+        Double(next())
     }
 }
 
@@ -277,8 +283,8 @@ struct SkyDecor: View {
     var body: some View {
         Canvas { ctx, size in
             var rng = SkyRandom(state: 0x5A17_A11E)
-            let w = size.width
-            let h = size.height
+            let w: CGFloat = size.width
+            let h: CGFloat = size.height
 
             if scene.hasSun {
                 let c = orb(w, h)
@@ -297,13 +303,15 @@ struct SkyDecor: View {
             }
 
             if scene.hasMoon {
-                for _ in 0 ..< Int(w * h / 900) {
-                    let x = rng.next() * w
-                    let y = rng.next() * h * 0.75
-                    let r = 0.5 + rng.next() * 1.1
+                let starCount = Int(w * h / 900)
+                for _ in 0 ..< starCount {
+                    let x: CGFloat = rng.next() * w
+                    let y: CGFloat = rng.next() * h * 0.75
+                    let r: CGFloat = 0.5 + rng.next() * 1.1
+                    let a: Double = 0.35 + rng.unit() * 0.5
                     ctx.fill(
                         Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
-                        with: .color(.white.opacity(0.35 + rng.next() * 0.5))
+                        with: .color(Color.white.opacity(a))
                     )
                 }
                 let m = orb(w, h)
@@ -331,34 +339,38 @@ struct SkyDecor: View {
                 layer.addFilter(.blur(radius: 14))
                 let tone: Color = scene.darkClouds ? Color(hex: 0x0B1220, alpha: 0.38) : .white.opacity(0.16)
                 for i in 0 ..< scene.clouds {
-                    let cw = w * (0.45 + rng.next() * 0.35)
-                    let ch = h * (0.16 + rng.next() * 0.12)
-                    let x = (Double(i) / Double(scene.clouds)) * w - cw * 0.25 + rng.next() * 30
-                    let y = h * (0.02 + rng.next() * 0.3)
+                    let cw: CGFloat = w * (0.45 + rng.next() * 0.35)
+                    let ch: CGFloat = h * (0.16 + rng.next() * 0.12)
+                    let slot: CGFloat = CGFloat(i) / CGFloat(scene.clouds)
+                    let jitter: CGFloat = rng.next() * 30
+                    let x: CGFloat = slot * w - cw * 0.25 + jitter
+                    let y: CGFloat = h * (0.02 + rng.next() * 0.3)
                     layer.fill(Path(ellipseIn: CGRect(x: x, y: y, width: cw, height: ch)), with: .color(tone))
                 }
             }
 
             if scene.rainDrops > 0 {
                 for _ in 0 ..< scene.rainDrops {
-                    let x = rng.next() * (w + 20)
-                    let y = rng.next() * h
-                    let len = 7 + rng.next() * 9
+                    let x: CGFloat = rng.next() * (w + 20)
+                    let y: CGFloat = rng.next() * h
+                    let len: CGFloat = 7 + rng.next() * 9
+                    let a: Double = 0.18 + rng.unit() * 0.2
                     var p = Path()
                     p.move(to: CGPoint(x: x, y: y))
                     p.addLine(to: CGPoint(x: x - len * 0.28, y: y + len))
-                    ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: 0.18 + rng.next() * 0.2)), lineWidth: 1)
+                    ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: a)), lineWidth: 1)
                 }
             }
 
             if scene.snowFlakes > 0 {
                 for _ in 0 ..< scene.snowFlakes {
-                    let x = rng.next() * w
-                    let y = rng.next() * h
-                    let r = 1.2 + rng.next() * 2.2
+                    let x: CGFloat = rng.next() * w
+                    let y: CGFloat = rng.next() * h
+                    let r: CGFloat = 1.2 + rng.next() * 2.2
+                    let a: Double = 0.35 + rng.unit() * 0.45
                     ctx.fill(
                         Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
-                        with: .color(.white.opacity(0.35 + rng.next() * 0.45))
+                        with: .color(Color.white.opacity(a))
                     )
                 }
             }
@@ -367,7 +379,7 @@ struct SkyDecor: View {
                 var layer = ctx
                 layer.addFilter(.blur(radius: 10))
                 for i in 0 ..< 3 {
-                    let y = h * (0.35 + Double(i) * 0.2)
+                    let y: CGFloat = h * (0.35 + CGFloat(i) * 0.2)
                     layer.fill(
                         Path(roundedRect: CGRect(x: -20, y: y, width: w + 40, height: 18), cornerRadius: 9),
                         with: .color(.white.opacity(0.12))
@@ -496,15 +508,25 @@ struct SolaraWidgetView: View {
             .widgetURL(URL(string: entry.snapshot?.deepLink ?? "solara://home"))
     }
 
+    private var isAccessory: Bool {
+        if #available(iOS 16.0, *) {
+            return family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private func accessory(_ snap: WidgetSnapshot) -> some View {
+        if #available(iOS 16.0, *) {
+            AccessoryView(snap: snap, family: family)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         if let snap = entry.snapshot {
-            if #available(iOS 16.0, *), family == .accessoryCircular {
-                CircularAccessory(snap: snap)
-            } else if #available(iOS 16.0, *), family == .accessoryRectangular {
-                RectangularAccessory(snap: snap)
-            } else if #available(iOS 16.0, *), family == .accessoryInline {
-                InlineAccessory(snap: snap)
+            if isAccessory {
+                accessory(snap)
             } else {
                 switch family {
                 case .systemLarge:
@@ -867,6 +889,23 @@ private struct LargeWidget: View {
 }
 
 // MARK: - Lock Screen
+
+@available(iOS 16.0, *)
+private struct AccessoryView: View {
+    var snap: WidgetSnapshot
+    var family: WidgetFamily
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            CircularAccessory(snap: snap)
+        case .accessoryRectangular:
+            RectangularAccessory(snap: snap)
+        default:
+            InlineAccessory(snap: snap)
+        }
+    }
+}
 
 @available(iOS 16.0, *)
 private struct CircularAccessory: View {

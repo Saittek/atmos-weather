@@ -254,12 +254,14 @@ struct WidgetSnapshot: Codable, Equatable {
         precipMm: 1.4,
         dayHint: "Snow tapering off this afternoon",
         isDay: 1,
-        hours: (0 ..< 12).map { i in
-            WidgetHour(
-                t: Date().timeIntervalSince1970 + Double(i) * 3600,
+        hours: (0 ..< 12).map { (i: Int) -> WidgetHour in
+            let t: TimeInterval = Date().timeIntervalSince1970 + Double(i) * 3600
+            let temp: Double = -12 - Double(i) * 0.6
+            return WidgetHour(
+                t: t,
                 l: ["now", "2pm", "3pm", "4pm", "5pm", "6pm", "7pm", "8pm", "9pm", "10pm", "11pm", "12am"][i],
                 code: i < 3 ? 71 : (i < 6 ? 3 : 2),
-                tempC: -12 - Double(i) * 0.6,
+                tempC: temp,
                 pop: i < 3 ? 40 : 10,
                 isDay: i < 4 ? 1 : 0
             )
@@ -396,8 +398,8 @@ enum OpenMeteoWidgetFetch {
                 precipMm: precipMm,
                 dayHint: hint,
                 isDay: isDayNow,
-                hours: hoursOut.isEmpty ? existing?.hours : hoursOut,
-                days: daysOut.isEmpty ? existing?.days : daysOut
+                hours: hoursOut.isEmpty ? existing?.hours : Optional(hoursOut),
+                days: daysOut.isEmpty ? existing?.days : Optional(daysOut)
             )
 
             if let encoded = try? JSONEncoder().encode(snap),
