@@ -35,6 +35,14 @@ export const ECCC_LAYER_RAIN = 'RADAR_1KM_RRAI'
 export const ECCC_LAYER_SNOW = 'RADAR_1KM_RSNO'
 /** Documented linear precip style for clear chaser colors */
 export const ECCC_STYLE_RAIN = 'RADARURPPRECIPR14-LINEAR'
+/** The snow layer has its own palettes; the rain style is rejected (StyleNotDefined → no image) */
+export const ECCC_STYLE_SNOW = 'RADARURPPRECIPS14-LINEAR'
+
+function ecccStyleFor(layer: string): string {
+  if (layer === ECCC_LAYER_SNOW) return ECCC_STYLE_SNOW
+  if (layer === ECCC_LAYER_RAIN) return ECCC_STYLE_RAIN
+  return ''
+}
 
 export interface RadarFrame {
   /** Unix seconds (UTC) when known */
@@ -607,8 +615,7 @@ export function ecccMapLibreTileUrl(
   timeIso: string,
   size: 256 | 512 = 512,
 ): string {
-  const styles =
-    layer === ECCC_LAYER_RAIN || layer === ECCC_LAYER_SNOW ? ECCC_STYLE_RAIN : ''
+  const styles = ecccStyleFor(layer)
   return (
     `${ECCC_GEOMET_WMS}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap` +
     `&BBOX={bbox-epsg-3857}&CRS=EPSG:3857&WIDTH=${size}&HEIGHT=${size}` +
@@ -625,10 +632,7 @@ export function ecccWmsOptions(frame: RadarFrame | null): {
 } | null {
   const parsed = parseEcccFrame(frame)
   if (!parsed) return null
-  const styles =
-    parsed.layer === ECCC_LAYER_RAIN || parsed.layer === ECCC_LAYER_SNOW
-      ? ECCC_STYLE_RAIN
-      : ''
+  const styles = ecccStyleFor(parsed.layer)
   return {
     layers: parsed.layer,
     time: parsed.time,
