@@ -24,7 +24,16 @@ import { DayDetail } from './DayDetail'
 import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
 import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
+import { SmartCards, useSmartData, type ExtraSheet } from './SmartCards'
+import { AlmanacBody, ExtrasBody, ModelsBody, ShareBody, TripBody } from './ExtraSheets'
+import { useExtras, readExtras } from './insights/extras'
+import { planExtraNotifications } from './insights/notify'
+import { playAmbience, stopAmbience } from './insights/ambience'
+import { shareSky } from './insights/shareCard'
+import { syncPrecipActivity } from './insights/liveActivity'
+import { isNativeApp, lightHaptic } from '../lib/native'
 import './solara-home.css'
+import './solara-smart.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
 
@@ -382,7 +391,7 @@ function PlacesSheet({
 
 /* ---------- Page ---------- */
 
-type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours' | 'day' | 'places'
+type SheetKind = null | 'days' | 'search' | 'alerts' | 'hours' | 'day' | 'places' | ExtraSheet
 
 export function HomePage() {
   const w = useWeather()
@@ -487,7 +496,72 @@ export function HomePage() {
     if (view || w.error || nothingToWait) markAppReady()
   }, [view, w.error, nothingToWait])
 
-  const scene: SceneKey = preview?.scene ?? view?.scene ?? 'cloudy'
+  // Sky time machine: slide through the next 24 hours and the whole sky follows
+  const [scrub, setScrub] = useState(0)
+  useEffect(() => setScrub(0), [location?.latitude, location?.longitude])
+  const scrubHour = view && scrub > 0 ? view.hours[scrub] : null
+  const scrubScene = scrubHour ? sceneFor(scrubHour.code, scrubHour.isDay) : null
+  const hoursRowRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = hoursRowRef.current
+    const cell = row?.children[scrub] as HTMLElement | undefined
+    if (row && cell && scrub > 0) row.scrollTo({ left: cell.offsetLeft - row.clientWidth / 2 + cell.clientWidth / 2, behavior: 'smooth' })
+  }, [scrub])
+
+  const scene: SceneKey = preview?.scene ?? scrubScene ?? view?.scene ?? 'cloudy'
+
+  // Extras: insights data, notifications, sounds, haptics, Lock Screen countdown
+  const smart = useSmartData(weather ?? null, location ?? null, units)
+  const [extras] = useExtras()
+  const native = isNativeApp()
+  const fmtT = useCallback((c: number) => `${t(c, units)}°`, [units])
+  useEffect(() => {
+    if (!weather || !location) return
+    void planExtraNotifications({ w: weather, loc: location, extras: readExtras(), fmt: fmtT, aurora: smart.aurora })
+    if (extras.liveActivity) void syncPrecipActivity(weather, location, units)
+  }, [weather, location, smart.aurora, extras.morningNote, extras.plugAlerts, extras.auroraAlerts, extras.liveActivity, fmtT, units])
+  useEffect(() => {
+    if (!extras.sounds) return
+    playAmbience(scene)
+    // Browsers only allow sound after a tap: resume on the first one
+    const resume = () => playAmbience(scene)
+    window.addEventListener('pointerdown', resume, { once: true })
+    return () => window.removeEventListener('pointerdown', resume)
+  }, [extras.sounds, scene])
+  useEffect(() => () => stopAmbience(), [])
+  useEffect(() => {
+    if (!native || !extras.thunderHaptics) return
+    const on = () => window.setTimeout(() => void lightHaptic(), 120)
+    window.addEventListener('sx-lightning', on)
+    return () => window.removeEventListener('sx-lightning', on)
+  }, [native, extras.thunderHaptics])
+
+  const [shareUrl, setShareUrl] = useState<string | null>(null)
+  const [shareBusy, setShareBusy] = useState(false)
+  const openExtra = async (s: ExtraSheet) => {
+    if (s !== 'share') {
+      setSheet(s)
+      return
+    }
+    if (!view || !location) return
+    setShareBusy(true)
+    try {
+      const r = await shareSky({
+        scene,
+        place: location.name,
+        temp: `${t(scrubHour ? scrubHour.temp : view.temp, units)}°`,
+        label: scrubHour ? `${getWeatherInfo(scrubHour.code, scrubHour.isDay).label} at ${scrubHour.label}` : view.label,
+        hiLo: `H ${t(view.hi, units)}°  ·  L ${t(view.lo, units)}°`,
+        line: view.wet ? `${view.wet.title.replace(/[.!]$/, '')}.${view.wet.detail ? ` ${view.wet.detail}` : ''}` : undefined,
+      })
+      if (!r.shared && r.url) {
+        setShareUrl(r.url)
+        setSheet('share')
+      }
+    } finally {
+      setShareBusy(false)
+    }
+  }
   const placeName = location?.name ?? 'Solara'
   const updated = minutesAgo(w.updatedAt)
 
@@ -587,10 +661,18 @@ export function HomePage() {
             )}
 
             <section className="sx-hero sx-mob" aria-label="Current conditions">
-              <div className="sx-temp">{t(view.temp, units)}°</div>
-              <div className="sx-cond">{view.label}</div>
+              <div className="sx-temp">{t(scrubHour ? scrubHour.temp : view.temp, units)}°</div>
+              <div className="sx-cond">
+                {scrubHour ? `${getWeatherInfo(scrubHour.code, scrubHour.isDay).label} at ${scrubHour.label}` : view.label}
+              </div>
               <div className="sx-hilo">
-                H {t(view.hi, units)}° · L {t(view.lo, units)}° · Feels like {t(view.feels, units)}°
+                {scrubHour ? (
+                  <button type="button" className="sx-scrub-back" onClick={() => setScrub(0)}>
+                    Back to now
+                  </button>
+                ) : (
+                  <>H {t(view.hi, units)}° · L {t(view.lo, units)}° · Feels like {t(view.feels, units)}°</>
+                )}
               </div>
             </section>
 
@@ -613,9 +695,9 @@ export function HomePage() {
             ) : null}
 
             <section className="sx-card sx-glass sx-hours sx-mob" aria-label="Next 24 hours">
-              <div className="sx-hours-row">
-                {view.hours.map((h) => (
-                  <div key={h.key} className="sx-hour">
+              <div className="sx-hours-row" ref={hoursRowRef}>
+                {view.hours.map((h, hi) => (
+                  <div key={h.key} className={`sx-hour${hi === scrub && scrub > 0 ? ' is-scrub' : ''}`} onClick={() => setScrub(hi)}>
                     <span className="sx-hour-t">{h.label}</span>
                     <WxIcon code={h.code} isDay={h.isDay} />
                     <span className="sx-hour-pop">{h.pop >= 30 ? `${Math.round(h.pop)}%` : ' '}</span>
@@ -623,7 +705,22 @@ export function HomePage() {
                   </div>
                 ))}
               </div>
+              <label className="sx-scrub">
+                <span className="sx-scrub-hint">{scrub > 0 ? `Sky at ${view.hours[scrub].label}` : 'Slide to watch the sky change'}</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={view.hours.length - 1}
+                  step={1}
+                  value={scrub}
+                  onChange={(e) => setScrub(Number(e.target.value))}
+                  aria-label="Preview the sky over the next 24 hours"
+                  aria-valuetext={scrub > 0 ? view.hours[scrub].label : 'Now'}
+                />
+              </label>
             </section>
+
+            {weather && <SmartCards w={weather} units={units} data={smart} onOpen={(s) => void openExtra(s)} />}
 
             {weather && (
               <div className="sx-mob sx-conds-wrap">
@@ -685,6 +782,39 @@ export function HomePage() {
       {sheet === 'hours' && weather && (
         <Sheet title="Next 72 hours" onClose={() => setSheet(null)}>
           <HourList w={weather} units={units} />
+        </Sheet>
+      )}
+
+      {sheet === 'models' && (
+        <Sheet title="How sure is the forecast?" onClose={() => setSheet(null)}>
+          <ModelsBody confidence={smart.confidence} modelDays={smart.modelDays} units={units} />
+        </Sheet>
+      )}
+      {sheet === 'almanac' && location && (
+        <Sheet title="Almanac" onClose={() => setSheet(null)}>
+          <AlmanacBody loc={location} units={units} score={smart.score} />
+        </Sheet>
+      )}
+      {sheet === 'extras' && (
+        <Sheet title="Personalize" onClose={() => setSheet(null)}>
+          <ExtrasBody scene={scene} native={native} />
+        </Sheet>
+      )}
+      {sheet === 'trip' && (
+        <Sheet title="Drive check" onClose={() => setSheet(null)} top>
+          <TripBody from={location ?? null} units={units} />
+        </Sheet>
+      )}
+      {sheet === 'share' && (
+        <Sheet
+          title="Share today’s sky"
+          onClose={() => {
+            setSheet(null)
+            if (shareUrl) URL.revokeObjectURL(shareUrl)
+            setShareUrl(null)
+          }}
+        >
+          <ShareBody url={shareUrl} busy={shareBusy} />
         </Sheet>
       )}
 

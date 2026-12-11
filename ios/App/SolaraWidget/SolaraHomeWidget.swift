@@ -1,6 +1,9 @@
 import SwiftUI
 import WidgetKit
 import CoreLocation
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 struct SolaraEntry: TimelineEntry {
     let date: Date
@@ -1039,3 +1042,135 @@ private struct EmptyWidget: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
+
+// MARK: - Snow / rain countdown Live Activity
+
+#if canImport(ActivityKit)
+/// Keep identical to SolaraPrecipAttributes in the SolaraWidget Capacitor plugin.
+@available(iOS 16.1, *)
+public struct SolaraPrecipAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        public var kind: String
+        public var startsAt: Date
+        public var endsAt: Date
+        public var headline: String
+        public var detail: String
+    }
+
+    public var place: String
+}
+
+@available(iOS 16.1, *)
+private func precipSymbol(_ kind: String) -> String {
+    switch kind {
+    case "snow": return "cloud.snow.fill"
+    case "mix": return "cloud.sleet.fill"
+    default: return "cloud.rain.fill"
+    }
+}
+
+@available(iOS 16.1, *)
+private func precipWord(_ kind: String) -> String {
+    switch kind {
+    case "snow": return "Snow"
+    case "mix": return "Freezing rain"
+    default: return "Rain"
+    }
+}
+
+/// "in 12 min" counting down, or "until 3:40 PM" once it has started
+@available(iOS 16.1, *)
+private struct PrecipTimer: View {
+    var state: SolaraPrecipAttributes.ContentState
+    var size: CGFloat = 15
+
+    var body: some View {
+        if state.startsAt > Date() {
+            HStack(spacing: 3) {
+                Text("in")
+                Text(timerInterval: Date() ... state.startsAt, countsDown: true)
+                    .monospacedDigit()
+                    .frame(maxWidth: 64, alignment: .leading)
+            }
+            .font(.system(size: size, weight: .semibold, design: .rounded))
+        } else {
+            Text("until \(state.endsAt, style: .time)")
+                .font(.system(size: size, weight: .semibold, design: .rounded))
+        }
+    }
+}
+
+@available(iOS 16.1, *)
+struct PrecipLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: SolaraPrecipAttributes.self) { context in
+            // Lock Screen / banner
+            HStack(spacing: 12) {
+                Image(systemName: precipSymbol(context.state.kind))
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 30))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.state.headline)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        PrecipTimer(state: context.state, size: 14)
+                            .foregroundColor(Color(red: 0.62, green: 0.85, blue: 1.0))
+                        if !context.state.detail.isEmpty {
+                            Text(context.state.detail)
+                                .font(.system(size: 13))
+                                .foregroundColor(.white.opacity(0.75))
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .activityBackgroundTint(Color(red: 0.12, green: 0.17, blue: 0.27).opacity(0.92))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: precipSymbol(context.state.kind))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: 26))
+                        .padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    PrecipTimer(state: context.state, size: 15)
+                        .foregroundColor(Color(red: 0.62, green: 0.85, blue: 1.0))
+                        .padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(context.state.headline).font(.system(size: 15, weight: .semibold))
+                        if !context.state.detail.isEmpty {
+                            Text(context.state.detail).font(.system(size: 13)).foregroundColor(.white.opacity(0.75))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } compactLeading: {
+                Image(systemName: precipSymbol(context.state.kind))
+                    .symbolRenderingMode(.multicolor)
+            } compactTrailing: {
+                if context.state.startsAt > Date() {
+                    Text(timerInterval: Date() ... context.state.startsAt, countsDown: true)
+                        .monospacedDigit()
+                        .frame(maxWidth: 44)
+                        .font(.system(size: 13, weight: .semibold))
+                } else {
+                    Text(precipWord(context.state.kind))
+                        .font(.system(size: 13, weight: .semibold))
+                }
+            } minimal: {
+                Image(systemName: precipSymbol(context.state.kind))
+                    .symbolRenderingMode(.multicolor)
+            }
+            .widgetURL(URL(string: "solara://home"))
+        }
+    }
+}
+#endif
