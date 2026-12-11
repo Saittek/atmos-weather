@@ -103,8 +103,51 @@ async function attachMetar(
   return data
 }
 
+const OM_CURRENT = [
+  'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day', 'precipitation', 'rain',
+  'showers', 'snowfall', 'weather_code', 'cloud_cover', 'pressure_msl', 'surface_pressure',
+  'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m',
+]
+const OM_HOURLY = [
+  'temperature_2m', 'relative_humidity_2m', 'dew_point_2m', 'apparent_temperature', 'precipitation_probability',
+  'precipitation', 'rain', 'showers', 'snowfall', 'weather_code', 'pressure_msl', 'cloud_cover', 'cloud_cover_low',
+  'cloud_cover_mid', 'cloud_cover_high', 'visibility', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m',
+  'uv_index', 'is_day',
+]
+const OM_DAILY = [
+  'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'apparent_temperature_max', 'apparent_temperature_min',
+  'sunrise', 'sunset', 'daylight_duration', 'sunshine_duration', 'uv_index_max', 'precipitation_sum', 'rain_sum',
+  'showers_sum', 'snowfall_sum', 'precipitation_hours', 'precipitation_probability_max', 'wind_speed_10m_max',
+  'wind_gusts_10m_max', 'wind_direction_10m_dominant',
+]
+
+/** Backup forecast straight from Open-Meteo (free, no key) — same shape the app was built on. */
+export async function fetchOpenMeteoWeather(
+  lat: number,
+  lon: number,
+  opts?: FetchWeatherOpts,
+): Promise<WeatherData> {
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    current: OM_CURRENT.join(','),
+    hourly: OM_HOURLY.join(','),
+    daily: OM_DAILY.join(','),
+    minutely_15: 'precipitation,weather_code,temperature_2m,wind_speed_10m',
+    forecast_days: opts?.lite ? '10' : '14',
+    forecast_minutely_15: '24',
+    timezone: 'auto',
+  })
+  const res = await fetch(`${FORECAST}?${params}`)
+  if (!res.ok) throw new Error('Could not load the forecast. Check your connection and try again.')
+  const data = (await res.json()) as WeatherData
+  if (!data?.current || !data?.hourly?.time?.length) throw new Error('Forecast came back empty')
+  return { ...data, solara_source: { strategy: 'open-meteo backup', provider: 'open-meteo' } }
+}
+
 /**
- * Main forecast: Google WeatherNext 3 only (Worker `/api/weather/google`).
+ * Main forecast: Google WeatherNext 3 (Worker `/api/weather/google`), with Open-Meteo as an
+ * automatic backup when Google is unavailable (quota used up, outage, not configured).
  */
 export async function fetchWeather(
   lat: number,
@@ -124,8 +167,18 @@ export async function fetchWeather(
     if (first != null) forecastCache.delete(first)
   }
 
-  const google = await fetchGoogleWeather(lat, lon, { lite })
-  const data = await attachMetar(lat, lon, google, 2800)
+  let forecast: WeatherData
+  try {
+    forecast = await fetchGoogleWeather(lat, lon, { lite })
+  } catch (googleErr) {
+    console.warn('[weather] Google forecast failed, using Open-Meteo backup', googleErr)
+    try {
+      forecast = await fetchOpenMeteoWeather(lat, lon, { lite })
+    } catch {
+      throw googleErr instanceof Error ? googleErr : new Error('Could not load the forecast')
+    }
+  }
+  const data = await attachMetar(lat, lon, forecast, 2800)
   forecastCache.set(googleKey, { at: Date.now(), data })
   return data
 }

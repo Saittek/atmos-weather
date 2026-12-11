@@ -421,3 +421,16 @@ p.sx-label.dd-label { margin: 2px 4px -6px; }
 }
 .sx-conds .dk-tiles::-webkit-scrollbar { display: none; }
 .sx-conds .dk-tile { flex: 0 0 158px; scroll-snap-align: start; min-height: 190px; border-radius: 22px; }
+
+/* Small notice above the tab bar (errors, "Saved", offline) */
+.sx-toast {
+  position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 88px);
+  width: max-content; max-width: calc(100% - 32px);
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 18px;
+  font-size: 14px; font-weight: 500; animation: sx-up 0.25s ease;
+}
+.sx-toast:not(.is-error) { padding-right: 16px; }
+.sx-toast.is-error { border-color: rgba(255, 140, 110, 0.5); }
+.sx-toast-btn { min-height: 34px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.16); font-weight: 650; }
+@media (min-width: 1024px) { .sx-toast { bottom: 28px; } }

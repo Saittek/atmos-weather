@@ -628,6 +628,19 @@ export function HomePage() {
         )}
       </main>
 
+      {view && w.error ? (
+        <div className="sx-toast sx-glass is-error" role="alert">
+          <span>Couldn’t load that place right now. Try again in a moment.</span>
+          <button type="button" className="sx-toast-btn" onClick={w.clearError}>
+            OK
+          </button>
+        </div>
+      ) : w.cloudStatus ? (
+        <div className="sx-toast sx-glass" role="status">
+          <span>{w.cloudStatus}</span>
+        </div>
+      ) : null}
+
       <TabBar active="today" alertCount={activeAlerts.length} onSheet={setSheet} />
 
       {sheet === 'days' && view && (
