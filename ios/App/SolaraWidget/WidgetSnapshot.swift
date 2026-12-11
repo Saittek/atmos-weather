@@ -48,6 +48,23 @@ enum SolaraWidgetStore {
     }
 }
 
+struct WidgetHour: Codable, Equatable, Hashable {
+    var t: TimeInterval
+    var l: String
+    var code: Int
+    var tempC: Double
+    var pop: Int?
+    var isDay: Int?
+}
+
+struct WidgetDay: Codable, Equatable, Hashable {
+    var l: String
+    var code: Int
+    var hiC: Double
+    var loC: Double
+    var pop: Int?
+}
+
 struct WidgetSnapshot: Codable, Equatable {
     var placeName: String
     var lat: Double
@@ -80,6 +97,30 @@ struct WidgetSnapshot: Codable, Equatable {
     /// Tonight stargaze score 0–100 (optional)
     var stargazeScore: Int?
     var stargazeLabel: String?
+    /// 1 = daytime at the place (older snapshots: nil → guess from sun times)
+    var isDay: Int?
+    /// Next ~12 hours (older snapshots: nil)
+    var hours: [WidgetHour]?
+    /// Today + next days (older snapshots: nil)
+    var days: [WidgetDay]?
+
+    /// Hours that haven't passed yet (first one is "now")
+    func upcomingHours(_ count: Int, at date: Date = Date()) -> [WidgetHour] {
+        let cutoff = date.timeIntervalSince1970 - 3600
+        let list = (hours ?? []).filter { $0.t > cutoff }
+        return Array(list.prefix(count))
+    }
+
+    var daytime: Bool {
+        if let d = isDay { return d != 0 }
+        let h = Calendar.current.component(.hour, from: Date())
+        return h >= 7 && h < 18
+    }
+
+    func pct(_ v: Int?) -> String? {
+        guard let v = v, v > 0 else { return nil }
+        return "\(Int((Double(v) / 10).rounded()) * 10)%"
+    }
 
     var isStale: Bool {
         Date().timeIntervalSince1970 - updatedAt > SolaraWidgetStore.staleAfter
@@ -211,7 +252,26 @@ struct WidgetSnapshot: Codable, Equatable {
         sunrise: "2026-01-15T09:42",
         sunset: "2026-01-15T15:58",
         precipMm: 1.4,
-        dayHint: "Snow tapering off this afternoon"
+        dayHint: "Snow tapering off this afternoon",
+        isDay: 1,
+        hours: (0 ..< 12).map { i in
+            WidgetHour(
+                t: Date().timeIntervalSince1970 + Double(i) * 3600,
+                l: ["now", "2pm", "3pm", "4pm", "5pm", "6pm", "7pm", "8pm", "9pm", "10pm", "11pm", "12am"][i],
+                code: i < 3 ? 71 : (i < 6 ? 3 : 2),
+                tempC: -12 - Double(i) * 0.6,
+                pop: i < 3 ? 40 : 10,
+                isDay: i < 4 ? 1 : 0
+            )
+        },
+        days: [
+            WidgetDay(l: "Today", code: 71, hiC: -8, loC: -19, pop: 40),
+            WidgetDay(l: "Fri", code: 3, hiC: -10, loC: -21, pop: 10),
+            WidgetDay(l: "Sat", code: 0, hiC: -14, loC: -26, pop: 0),
+            WidgetDay(l: "Sun", code: 2, hiC: -9, loC: -20, pop: 0),
+            WidgetDay(l: "Mon", code: 73, hiC: -4, loC: -12, pop: 70),
+            WidgetDay(l: "Tue", code: 3, hiC: -6, loC: -15, pop: 20),
+        ]
     )
 }
 
@@ -262,6 +322,9 @@ enum OpenMeteoWidgetFetch {
             let windKmh = (current["wind_speed_10m"] as? NSNumber)?.doubleValue
             let windDeg = (current["wind_direction_10m"] as? NSNumber)?.intValue
             let windGust = (current["wind_gusts_10m"] as? NSNumber)?.doubleValue
+            let isDayNow = (current["is_day"] as? NSNumber)?.intValue
+            let hoursOut = parseHours(root["hourly"] as? [String: Any], utcOffset: (root["utc_offset_seconds"] as? NSNumber)?.doubleValue)
+            let daysOut = parseDays(root["daily"] as? [String: Any])
 
             var high: Double?
             var low: Double?
@@ -331,7 +394,10 @@ enum OpenMeteoWidgetFetch {
                 sunrise: sunrise,
                 sunset: sunset,
                 precipMm: precipMm,
-                dayHint: hint
+                dayHint: hint,
+                isDay: isDayNow,
+                hours: hoursOut.isEmpty ? existing?.hours : hoursOut,
+                days: daysOut.isEmpty ? existing?.days : daysOut
             )
 
             if let encoded = try? JSONEncoder().encode(snap),
@@ -342,6 +408,86 @@ enum OpenMeteoWidgetFetch {
             completion(snap)
         }
         task.resume()
+    }
+
+    /// Open-Meteo hourly arrays → upcoming hours (times are local to the place)
+    static func parseHours(_ hourly: [String: Any]?, utcOffset: Double?) -> [WidgetHour] {
+        guard let hourly = hourly,
+              let times = hourly["time"] as? [String],
+              let temps = hourly["temperature_2m"] as? [NSNumber],
+              let codes = hourly["weather_code"] as? [NSNumber]
+        else { return [] }
+        let pops = hourly["precipitation_probability"] as? [NSNumber]
+        let days = hourly["is_day"] as? [NSNumber]
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        fmt.timeZone = TimeZone(secondsFromGMT: Int(utcOffset ?? 0)) ?? TimeZone(identifier: "UTC")
+        let label = DateFormatter()
+        label.locale = Locale(identifier: "en_US_POSIX")
+        label.dateFormat = "ha"
+        label.amSymbol = "am"
+        label.pmSymbol = "pm"
+        label.timeZone = fmt.timeZone
+        let cutoff = Date().timeIntervalSince1970 - 3600
+        var out: [WidgetHour] = []
+        for i in 0 ..< min(times.count, temps.count, codes.count) {
+            guard let d = fmt.date(from: String(times[i].prefix(16))) else { continue }
+            let t = d.timeIntervalSince1970
+            if t <= cutoff { continue }
+            out.append(
+                WidgetHour(
+                    t: t,
+                    l: label.string(from: d),
+                    code: codes[i].intValue,
+                    tempC: temps[i].doubleValue,
+                    pop: (pops != nil && i < pops!.count) ? pops![i].intValue : nil,
+                    isDay: (days != nil && i < days!.count) ? days![i].intValue : nil
+                )
+            )
+            if out.count >= 12 { break }
+        }
+        return out
+    }
+
+    static func parseDays(_ daily: [String: Any]?) -> [WidgetDay] {
+        guard let daily = daily,
+              let times = daily["time"] as? [String],
+              let his = daily["temperature_2m_max"] as? [NSNumber],
+              let los = daily["temperature_2m_min"] as? [NSNumber],
+              let codes = daily["weather_code"] as? [NSNumber]
+        else { return [] }
+        let pops = daily["precipitation_probability_max"] as? [NSNumber]
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd"
+        fmt.timeZone = TimeZone(identifier: "UTC")
+        let wd = DateFormatter()
+        wd.locale = Locale(identifier: "en_US_POSIX")
+        wd.dateFormat = "EEE"
+        wd.timeZone = fmt.timeZone
+        var out: [WidgetDay] = []
+        for i in 0 ..< min(times.count, his.count, los.count, codes.count) {
+            let name: String
+            if i == 0 {
+                name = "Today"
+            } else if let d = fmt.date(from: String(times[i].prefix(10))) {
+                name = wd.string(from: d)
+            } else {
+                continue
+            }
+            out.append(
+                WidgetDay(
+                    l: name,
+                    code: codes[i].intValue,
+                    hiC: his[i].doubleValue,
+                    loC: los[i].doubleValue,
+                    pop: (pops != nil && i < pops!.count) ? pops![i].intValue : nil
+                )
+            )
+            if out.count >= 6 { break }
+        }
+        return out
     }
 
     static func conditionLabel(code: Int) -> String {

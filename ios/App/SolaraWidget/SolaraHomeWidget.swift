@@ -138,61 +138,352 @@ private enum WidgetLocation {
 struct SolaraHomeWidget: Widget {
     let kind: String = SolaraWidgetStore.widgetKind
 
+    private static var families: [WidgetFamily] {
+        var list: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+        if #available(iOS 16.0, *) {
+            list.append(contentsOf: [.accessoryCircular, .accessoryRectangular, .accessoryInline])
+        }
+        return list
+    }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SolaraProvider()) { entry in
             SolaraWidgetView(entry: entry)
-                .modifier(SolaraWidgetBackground(code: entry.snapshot?.code))
+                .modifier(SolaraWidgetBackground(snapshot: entry.snapshot))
         }
-        .configurationDisplayName("Solara Weather")
-        .description("Today at a glance — temp, high/low, UV, wind, sun times, and rain.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .configurationDisplayName("Solara")
+        .description("Your sky right now, the next few hours and the days ahead.")
+        .supportedFamilies(Self.families)
+    }
+}
+
+// MARK: - Sky (matches the app's living-sky scenes)
+
+enum SkyScene {
+    case clear, partly, cloudy, fog, rain, heavyrain, storm, snow, heavysnow, night, partlynight
+
+    static func of(code: Int, day: Bool) -> SkyScene {
+        switch code {
+        case 0, 1: return day ? .clear : .night
+        case 2: return day ? .partly : .partlynight
+        case 3: return .cloudy
+        case 44, 45, 48: return .fog
+        case 51, 53, 55, 56, 57, 61, 63, 66, 80: return .rain
+        case 65, 67, 81, 82: return .heavyrain
+        case 71, 73, 77, 85: return .snow
+        case 75, 86: return .heavysnow
+        case 95, 96, 99: return .storm
+        default: return day ? .cloudy : .partlynight
+        }
+    }
+
+    /// Top → bottom, same stops as SCENES in src/redesign/scene.ts
+    var colors: [Color] {
+        switch self {
+        case .clear: return [Color(hex: 0x164784), Color(hex: 0x2361AC), Color(hex: 0x3874BC)]
+        case .partly: return [Color(hex: 0x1C4C86), Color(hex: 0x2D65A8), Color(hex: 0x4479B8)]
+        case .cloudy: return [Color(hex: 0x34445A), Color(hex: 0x4F6079), Color(hex: 0x62738E)]
+        case .fog: return [Color(hex: 0x3C4554), Color(hex: 0x535D6D), Color(hex: 0x677080)]
+        case .rain: return [Color(hex: 0x1D2A3C), Color(hex: 0x2F415A), Color(hex: 0x405474)]
+        case .heavyrain: return [Color(hex: 0x121A27), Color(hex: 0x212E44), Color(hex: 0x2F3F59)]
+        case .storm: return [Color(hex: 0x11131D), Color(hex: 0x22273C), Color(hex: 0x323855)]
+        case .snow: return [Color(hex: 0x30415A), Color(hex: 0x475B79), Color(hex: 0x5C7090)]
+        case .heavysnow: return [Color(hex: 0x36465C), Color(hex: 0x506384), Color(hex: 0x687B99)]
+        case .night: return [Color(hex: 0x070B1F), Color(hex: 0x101A44), Color(hex: 0x1B295E)]
+        case .partlynight: return [Color(hex: 0x0A0F24), Color(hex: 0x151F48), Color(hex: 0x22305F)]
+        }
+    }
+
+    var hasSun: Bool { self == .clear || self == .partly }
+    var hasMoon: Bool { self == .night || self == .partlynight }
+    var clouds: Int {
+        switch self {
+        case .clear, .night, .fog: return 0
+        case .partlynight: return 2
+        case .partly, .snow, .heavysnow: return 3
+        default: return 4
+        }
+    }
+    var darkClouds: Bool { self == .rain || self == .heavyrain || self == .storm }
+    var rainDrops: Int {
+        switch self {
+        case .rain: return 26
+        case .heavyrain: return 52
+        case .storm: return 40
+        default: return 0
+        }
+    }
+    var snowFlakes: Int {
+        switch self {
+        case .snow: return 26
+        case .heavysnow: return 56
+        default: return 0
+        }
+    }
+}
+
+/// SF Symbol for a WMO code (multicolour where iOS has it)
+func weatherSymbol(_ code: Int, day: Bool) -> String {
+    switch code {
+    case 0, 1: return day ? "sun.max.fill" : "moon.stars.fill"
+    case 2: return day ? "cloud.sun.fill" : "cloud.moon.fill"
+    case 3: return "cloud.fill"
+    case 44: return "smoke.fill"
+    case 45, 48: return "cloud.fog.fill"
+    case 51, 53, 55: return "cloud.drizzle.fill"
+    case 56, 57, 66, 67: return "cloud.sleet.fill"
+    case 61, 63: return "cloud.rain.fill"
+    case 65: return "cloud.heavyrain.fill"
+    case 80, 81: return day ? "cloud.sun.rain.fill" : "cloud.moon.rain.fill"
+    case 82: return "cloud.heavyrain.fill"
+    case 71, 73, 77, 85: return "cloud.snow.fill"
+    case 75, 86: return "snowflake"
+    case 95, 96, 99: return "cloud.bolt.rain.fill"
+    default: return "cloud.fill"
+    }
+}
+
+extension Color {
+    init(hex: UInt32, alpha: Double = 1) {
+        self.init(
+            .sRGB,
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255,
+            opacity: alpha
+        )
+    }
+}
+
+/// Tiny deterministic random so the sky doesn't reshuffle on every refresh
+private struct SkyRandom {
+    var state: UInt64
+    mutating func next() -> Double {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Double((state >> 33) & 0xFFFFFF) / Double(0xFFFFFF)
+    }
+}
+
+/// Static painting of the scene: sun glow, moon and stars, soft clouds, rain or snow.
+struct SkyDecor: View {
+    var scene: SkyScene
+    var family: WidgetFamily = .systemSmall
+
+    /// Where the sun or moon sits: middle-right on small, top-centre on wider tiles (clear of text)
+    private func orb(_ w: CGFloat, _ h: CGFloat) -> CGPoint {
+        family == .systemSmall ? CGPoint(x: w - 36, y: h * 0.44) : CGPoint(x: w * 0.56, y: 36)
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            var rng = SkyRandom(state: 0x5A17_A11E)
+            let w = size.width
+            let h = size.height
+
+            if scene.hasSun {
+                let c = orb(w, h)
+                let glow = Path(ellipseIn: CGRect(x: c.x - 90, y: c.y - 90, width: 180, height: 180))
+                ctx.fill(
+                    glow,
+                    with: .radialGradient(
+                        Gradient(colors: [Color(hex: 0xFFD76A, alpha: 0.55), Color(hex: 0xFFB347, alpha: 0.18), .clear]),
+                        center: c, startRadius: 0, endRadius: 90
+                    )
+                )
+                ctx.fill(
+                    Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)),
+                    with: .color(Color(hex: 0xFFE9A8, alpha: 0.9))
+                )
+            }
+
+            if scene.hasMoon {
+                for _ in 0 ..< Int(w * h / 900) {
+                    let x = rng.next() * w
+                    let y = rng.next() * h * 0.75
+                    let r = 0.5 + rng.next() * 1.1
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                        with: .color(.white.opacity(0.35 + rng.next() * 0.5))
+                    )
+                }
+                let m = orb(w, h)
+                ctx.fill(
+                    Path(ellipseIn: CGRect(x: m.x - 40, y: m.y - 40, width: 80, height: 80)),
+                    with: .radialGradient(
+                        Gradient(colors: [Color(hex: 0xC9D6FF, alpha: 0.25), .clear]),
+                        center: m, startRadius: 0, endRadius: 40
+                    )
+                )
+                // Crescent: clip a second disc out of the moon (Path boolean ops need iOS 17)
+                var moonCtx = ctx
+                moonCtx.clip(
+                    to: Path(ellipseIn: CGRect(x: m.x - 5, y: m.y - 15, width: 22, height: 22)),
+                    options: .inverse
+                )
+                moonCtx.fill(
+                    Path(ellipseIn: CGRect(x: m.x - 11, y: m.y - 11, width: 22, height: 22)),
+                    with: .color(Color(hex: 0xEEF2FF, alpha: 0.92))
+                )
+            }
+
+            if scene.clouds > 0 {
+                var layer = ctx
+                layer.addFilter(.blur(radius: 14))
+                let tone: Color = scene.darkClouds ? Color(hex: 0x0B1220, alpha: 0.38) : .white.opacity(0.16)
+                for i in 0 ..< scene.clouds {
+                    let cw = w * (0.45 + rng.next() * 0.35)
+                    let ch = h * (0.16 + rng.next() * 0.12)
+                    let x = (Double(i) / Double(scene.clouds)) * w - cw * 0.25 + rng.next() * 30
+                    let y = h * (0.02 + rng.next() * 0.3)
+                    layer.fill(Path(ellipseIn: CGRect(x: x, y: y, width: cw, height: ch)), with: .color(tone))
+                }
+            }
+
+            if scene.rainDrops > 0 {
+                for _ in 0 ..< scene.rainDrops {
+                    let x = rng.next() * (w + 20)
+                    let y = rng.next() * h
+                    let len = 7 + rng.next() * 9
+                    var p = Path()
+                    p.move(to: CGPoint(x: x, y: y))
+                    p.addLine(to: CGPoint(x: x - len * 0.28, y: y + len))
+                    ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: 0.18 + rng.next() * 0.2)), lineWidth: 1)
+                }
+            }
+
+            if scene.snowFlakes > 0 {
+                for _ in 0 ..< scene.snowFlakes {
+                    let x = rng.next() * w
+                    let y = rng.next() * h
+                    let r = 1.2 + rng.next() * 2.2
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
+                        with: .color(.white.opacity(0.35 + rng.next() * 0.45))
+                    )
+                }
+            }
+
+            if scene == .fog {
+                var layer = ctx
+                layer.addFilter(.blur(radius: 10))
+                for i in 0 ..< 3 {
+                    let y = h * (0.35 + Double(i) * 0.2)
+                    layer.fill(
+                        Path(roundedRect: CGRect(x: -20, y: y, width: w + 40, height: 18), cornerRadius: 9),
+                        with: .color(.white.opacity(0.12))
+                    )
+                }
+            }
+
+            // Soft bottom shade so text stays readable
+            ctx.fill(
+                Path(CGRect(x: 0, y: h * 0.45, width: w, height: h * 0.55)),
+                with: .linearGradient(
+                    Gradient(colors: [.clear, .black.opacity(0.22)]),
+                    startPoint: CGPoint(x: 0, y: h * 0.45), endPoint: CGPoint(x: 0, y: h)
+                )
+            )
+        }
     }
 }
 
 private struct SolaraWidgetBackground: ViewModifier {
-    var code: Int?
+    var snapshot: WidgetSnapshot?
+    @Environment(\.widgetFamily) private var family
 
-    private var gradient: LinearGradient {
-        let pair = Self.sky(code)
-        return LinearGradient(
-            gradient: Gradient(colors: [pair.0, pair.1]),
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    private var isAccessory: Bool {
+        if #available(iOS 16.0, *) {
+            return family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
+        }
+        return false
     }
 
-    private static func sky(_ code: Int?) -> (Color, Color) {
-        switch code ?? -1 {
-        case 0, 1:
-            return (
-                Color(red: 0.07, green: 0.22, blue: 0.42),
-                Color(red: 0.04, green: 0.08, blue: 0.16)
-            )
-        case 61, 63, 65, 80, 81, 82, 95, 96, 99:
-            return (
-                Color(red: 0.08, green: 0.12, blue: 0.22),
-                Color(red: 0.04, green: 0.06, blue: 0.12)
-            )
-        case 71, 73, 75, 77, 85, 86:
-            return (
-                Color(red: 0.16, green: 0.22, blue: 0.34),
-                Color(red: 0.07, green: 0.10, blue: 0.18)
-            )
-        default:
-            return (
-                Color(red: 0.05, green: 0.08, blue: 0.16),
-                Color(red: 0.08, green: 0.12, blue: 0.22)
-            )
+    private var scene: SkyScene {
+        guard let s = snapshot else { return .night }
+        return SkyScene.of(code: s.code, day: s.daytime)
+    }
+
+    private var sky: some View {
+        ZStack {
+            LinearGradient(colors: scene.colors, startPoint: .top, endPoint: .bottom)
+            SkyDecor(scene: scene, family: family)
         }
     }
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.containerBackground(for: .widget) { gradient }
+            if isAccessory {
+                content.containerBackground(for: .widget) { Color.clear }
+            } else {
+                content.containerBackground(for: .widget) { sky }
+            }
+        } else if isAccessory {
+            content
         } else {
-            content.background(gradient)
+            content.background(sky)
         }
+    }
+}
+
+// MARK: - Views
+
+/// The Solara eclipse mark, tiny
+struct SolaraMark: View {
+    var size: CGFloat = 13
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color(hex: 0xFFE7A3, alpha: 0.9), Color(hex: 0xFFB347, alpha: 0.0)],
+                        center: .center, startRadius: size * 0.3, endRadius: size * 0.85
+                    )
+                )
+                .frame(width: size * 1.7, height: size * 1.7)
+            Circle()
+                .fill(Color(hex: 0x060A22))
+                .frame(width: size, height: size)
+            Circle()
+                .stroke(
+                    AngularGradient(
+                        colors: [Color(hex: 0xFFE7A3), Color(hex: 0xFFB347), Color(hex: 0xFFF4D6), Color(hex: 0xFFE7A3)],
+                        center: .center
+                    ),
+                    lineWidth: max(1, size * 0.12)
+                )
+                .frame(width: size, height: size)
+        }
+        .frame(width: size * 1.2, height: size * 1.2)
+    }
+}
+
+private extension View {
+    /// iOS 17+ adds its own widget margins; older iOS needs ours
+    @ViewBuilder func legacyPadding() -> some View {
+        if #available(iOS 17.0, *) {
+            self
+        } else {
+            self.padding(16)
+        }
+    }
+
+    func soft(_ opacity: Double = 1) -> some View {
+        self.foregroundColor(.white.opacity(opacity))
+    }
+}
+
+struct WeatherGlyph: View {
+    var code: Int
+    var day: Bool
+    var size: CGFloat
+
+    var body: some View {
+        Image(systemName: weatherSymbol(code, day: day))
+            .symbolRenderingMode(.multicolor)
+            .font(.system(size: size, weight: .regular))
+            .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
     }
 }
 
@@ -202,300 +493,461 @@ struct SolaraWidgetView: View {
 
     var body: some View {
         content
-            .padding(14)
             .widgetURL(URL(string: entry.snapshot?.deepLink ?? "solara://home"))
     }
 
     @ViewBuilder
     private var content: some View {
         if let snap = entry.snapshot {
-            switch family {
-            case .systemLarge:
-                largeView(snap)
-            case .systemMedium:
-                mediumView(snap)
-            default:
-                smallView(snap)
+            if #available(iOS 16.0, *), family == .accessoryCircular {
+                CircularAccessory(snap: snap)
+            } else if #available(iOS 16.0, *), family == .accessoryRectangular {
+                RectangularAccessory(snap: snap)
+            } else if #available(iOS 16.0, *), family == .accessoryInline {
+                InlineAccessory(snap: snap)
+            } else {
+                switch family {
+                case .systemLarge:
+                    LargeWidget(snap: snap, now: entry.date).legacyPadding()
+                case .systemMedium:
+                    MediumWidget(snap: snap, now: entry.date).legacyPadding()
+                default:
+                    SmallWidget(snap: snap).legacyPadding()
+                }
             }
         } else {
-            emptyView
+            EmptyWidget().legacyPadding()
         }
     }
+}
 
-    private var accent: Color { Color(red: 0.49, green: 0.83, blue: 0.99) }
-    private var brand: Color { Color(red: 0.34, green: 0.78, blue: 0.96) }
+private let cyan = Color(hex: 0x7DD3FC)
 
-    private func smallView(_ snap: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("SOLARA")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundColor(brand)
-                .tracking(0.6)
-            Text(snap.placeName)
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundColor(Color.white.opacity(0.88))
+/// Place name with the Solara mark
+private struct PlaceRow: View {
+    var name: String
+    var font: CGFloat = 13
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(name)
+                .font(.system(size: font, weight: .semibold))
+                .soft()
                 .lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(snap.iconDisplay)
-                    .font(.title2)
-                Text(snap.tempLabel)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .minimumScaleFactor(0.7)
-            }
-            Text(snap.condition)
-                .font(.caption2)
-                .foregroundColor(Color.white.opacity(0.7))
+                .minimumScaleFactor(0.8)
+            Image(systemName: "location.fill")
+                .font(.system(size: font * 0.62, weight: .semibold))
+                .soft(0.75)
+            Spacer(minLength: 2)
+        }
+    }
+}
+
+private struct HiLo: View {
+    var snap: WidgetSnapshot
+    var size: CGFloat = 12
+
+    var body: some View {
+        if let hi = snap.highLabel, let lo = snap.lowLabel {
+            Text("H:\(hi)  L:\(lo)")
+                .font(.system(size: size, weight: .semibold))
+                .soft(0.85)
                 .lineLimit(1)
-            Spacer(minLength: 0)
-            if let sg = snap.stargazeScore, sg >= 55 {
-                Text("✨ \(sg) · \(snap.stargazeLabel ?? "stars")")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(Color(red: 0.7, green: 0.75, blue: 1.0))
-                    .lineLimit(1)
-            } else if let hint = snap.dayHint, !hint.isEmpty {
-                Text(hint)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(accent.opacity(0.95))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.85)
-            }
-            HStack(spacing: 6) {
-                if let hi = snap.highLabel, let lo = snap.lowLabel {
-                    Text("H\(hi) L\(lo)")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundColor(Color.white.opacity(0.8))
-                }
-                if let pop = snap.pop, pop > 0 {
-                    Text("💧\(pop)%")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundColor(accent)
-                }
-            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
 
-    /// Medium = the “big” Home Screen tile: today-relevant detail.
-    private func mediumView(_ snap: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("SOLARA · TODAY")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(brand)
-                        .tracking(0.4)
-                    Text(snap.placeName)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text(snap.condition)
-                        .font(.caption2)
-                        .foregroundColor(Color.white.opacity(0.72))
-                        .lineLimit(1)
-                    HStack(spacing: 6) {
-                        if let hi = snap.highLabel, let lo = snap.lowLabel {
-                            Text("H \(hi)  L \(lo)")
-                                .font(.caption2)
-                                .fontWeight(.semibold)
-                                .foregroundColor(Color.white.opacity(0.85))
-                        }
-                        if let feels = snap.feelsLabel {
-                            Text("Feels \(feels)")
-                                .font(.caption2)
-                                .foregroundColor(Color.white.opacity(0.6))
-                        }
-                    }
-                }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(snap.iconDisplay)
-                        .font(.system(size: 26))
-                    Text(snap.tempLabel)
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                        .minimumScaleFactor(0.7)
-                }
-            }
+private struct BigTemp: View {
+    var text: String
+    var size: CGFloat
 
-            // Day-relevant strip: rain, UV, wind, humidity, precip total
-            HStack(spacing: 5) {
-                if let pop = snap.pop, pop > 0 {
-                    metricPill("💧 \(pop)%", color: accent)
-                }
-                if let uv = snap.uvLabel {
-                    metricPill(uv, color: uvColor(snap.uvMax))
-                }
-                if let w = snap.windFullLabel {
-                    metricPill("💨 \(w)")
-                }
-                if let rh = snap.humidity {
-                    metricPill("\(rh)%")
-                }
-                if let p = snap.precipDayLabel {
-                    metricPill(p, color: accent)
-                }
-            }
-
-            HStack(spacing: 8) {
-                if let rise = snap.sunriseLabel {
-                    Text("↑ \(rise)")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundColor(Color.white.opacity(0.78))
-                }
-                if let set = snap.sunsetLabel {
-                    Text("↓ \(set)")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                        .foregroundColor(Color.white.opacity(0.78))
-                }
-                if let hint = snap.dayHint, !hint.isEmpty {
-                    Text(hint)
-                        .font(.caption2)
-                        .foregroundColor(accent.opacity(0.95))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func largeView(_ snap: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("SOLARA · TODAY")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(brand)
-                        .tracking(0.5)
-                    Text(snap.placeName)
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                    Text(snap.condition)
-                        .font(.subheadline)
-                        .foregroundColor(Color.white.opacity(0.78))
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(snap.iconDisplay)
-                        .font(.system(size: 44))
-                    Text(snap.tempLabel)
-                        .font(.system(size: 48, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                    if let feels = snap.feelsLabel {
-                        Text("Feels like \(feels)")
-                            .font(.caption)
-                            .foregroundColor(Color.white.opacity(0.65))
-                    }
-                }
-            }
-
-            if let hi = snap.highLabel, let lo = snap.lowLabel {
-                Text("High \(hi)  ·  Low \(lo)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundColor(Color.white.opacity(0.88))
-            }
-
-            if let hint = snap.dayHint, !hint.isEmpty {
-                Text(hint)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(accent)
-                    .lineLimit(2)
-            }
-
-            Divider().background(Color.white.opacity(0.15))
-
-            LazyVGrid(
-                columns: [GridItem(.flexible()), GridItem(.flexible())],
-                alignment: .leading,
-                spacing: 8
-            ) {
-                if let pop = snap.pop {
-                    largeMetric(title: "Rain chance", value: "\(pop)%")
-                }
-                if let uv = snap.uvLabel {
-                    largeMetric(title: "UV index", value: uv.replacingOccurrences(of: "UV ", with: ""))
-                }
-                if let w = snap.windFullLabel {
-                    largeMetric(title: "Wind", value: w)
-                }
-                if let rh = snap.humidity {
-                    largeMetric(title: "Humidity", value: "\(rh)%")
-                }
-                if let p = snap.precipDayLabel {
-                    largeMetric(title: "Precip today", value: p)
-                }
-                if let rise = snap.sunriseLabel, let set = snap.sunsetLabel {
-                    largeMetric(title: "Sun", value: "↑\(rise)  ↓\(set)")
-                } else if let rise = snap.sunriseLabel {
-                    largeMetric(title: "Sunrise", value: rise)
-                } else if let set = snap.sunsetLabel {
-                    largeMetric(title: "Sunset", value: set)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func metricPill(_ text: String, color: Color = Color.white.opacity(0.82)) -> some View {
+    var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundColor(color)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Color.white.opacity(0.08))
-            .clipShape(Capsule())
+            .font(.system(size: size, weight: .light, design: .rounded))
+            .soft()
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .shadow(color: .black.opacity(0.15), radius: 4, x: 0, y: 2)
+    }
+}
+
+private struct SmallWidget: View {
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PlaceRow(name: snap.placeName)
+            BigTemp(text: snap.tempLabel, size: 46)
+                .padding(.top, -2)
+            Spacer(minLength: 0)
+            WeatherGlyph(code: snap.code, day: snap.daytime, size: 17)
+                .padding(.bottom, 3)
+            Text(snap.condition)
+                .font(.system(size: 13, weight: .semibold))
+                .soft()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            HiLo(snap: snap)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// One column in the hourly strip
+private struct HourCell: View {
+    var hour: WidgetHour
+    var first: Bool
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(first ? "Now" : hour.l)
+                .font(.system(size: 11, weight: .semibold))
+                .soft(first ? 1 : 0.72)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            WeatherGlyph(code: hour.code, day: (hour.isDay ?? 1) != 0, size: 16)
+                .frame(height: 18)
+            Text(first ? snap.tempLabel : snap.displayTemp(hour.tempC))
+                .font(.system(size: 13, weight: .semibold))
+                .soft()
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct HourStrip: View {
+    var snap: WidgetSnapshot
+    var now: Date
+    var count: Int
+
+    var body: some View {
+        let hours = snap.upcomingHours(count, at: now)
+        HStack(spacing: 0) {
+            ForEach(Array(hours.enumerated()), id: \.offset) { pair in
+                HourCell(hour: pair.element, first: pair.offset == 0, snap: snap)
+            }
+        }
+    }
+}
+
+/// Day-relevant chips (fallback when an older app hasn't sent hours yet)
+private struct ChipRow: View {
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let pop = snap.pop, pop > 0 { chip("drop.fill", "\(pop)%", cyan) }
+            if let w = snap.windFullLabel { chip("wind", w, .white) }
+            if let uv = snap.uvLabel { chip("sun.max.fill", uv.replacingOccurrences(of: "UV ", with: ""), Color(hex: 0xFFD76A)) }
+        }
     }
 
-    private func largeMetric(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title.uppercased())
-                .font(.system(size: 9, weight: .bold))
-                .foregroundColor(Color.white.opacity(0.5))
-                .tracking(0.4)
-            Text(value)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.white)
+    private func chip(_ icon: String, _ text: String, _ tint: Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 9, weight: .bold)).foregroundColor(tint)
+            Text(text).font(.system(size: 11, weight: .semibold)).soft(0.9).lineLimit(1)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(Color.white.opacity(0.14))
+        .clipShape(Capsule())
+    }
+}
+
+private struct HintLine: View {
+    var text: String
+    var size: CGFloat = 12
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "sparkles")
+                .font(.system(size: size - 2, weight: .bold))
+                .foregroundColor(Color(hex: 0xFFE7A3))
+            Text(text)
+                .font(.system(size: size, weight: .semibold))
+                .soft(0.92)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+private struct MediumWidget: View {
+    var snap: WidgetSnapshot
+    var now: Date
+
+    var body: some View {
+        let hasHours = !snap.upcomingHours(2, at: now).isEmpty
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    PlaceRow(name: snap.placeName, font: 14)
+                    BigTemp(text: snap.tempLabel, size: 42)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    WeatherGlyph(code: snap.code, day: snap.daytime, size: 19)
+                        .padding(.top, 2)
+                    Text(snap.condition)
+                        .font(.system(size: 13, weight: .semibold))
+                        .soft()
+                        .lineLimit(1)
+                    HiLo(snap: snap)
+                }
+                .frame(maxWidth: 150, alignment: .trailing)
+            }
+            Spacer(minLength: 4)
+            if hasHours {
+                HourStrip(snap: snap, now: now, count: 6)
+            } else {
+                if let hint = snap.dayHint, !hint.isEmpty {
+                    HintLine(text: hint).padding(.bottom, 6)
+                }
+                ChipRow(snap: snap)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Rounded frosted panel like the app's cards
+private struct Panel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.white.opacity(0.11))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+            )
+    }
+}
+
+/// Coloured temperature range bar, like the app's forecast rows
+private struct RangeBar: View {
+    var lo: Double
+    var hi: Double
+    var minAll: Double
+    var maxAll: Double
+    var dot: Double?
+
+    private static func tint(_ c: Double) -> Color {
+        switch c {
+        case ..<(-15): return Color(hex: 0xA5B4FC)
+        case ..<(-2): return Color(hex: 0x7DD3FC)
+        case ..<8: return Color(hex: 0x5EEAD4)
+        case ..<18: return Color(hex: 0xA3E635)
+        case ..<26: return Color(hex: 0xFACC15)
+        case ..<32: return Color(hex: 0xFB923C)
+        default: return Color(hex: 0xF87171)
+        }
     }
 
-    private func uvColor(_ uv: Double?) -> Color {
-        guard let u = uv else { return Color.white.opacity(0.82) }
-        if u >= 8 { return Color(red: 1.0, green: 0.45, blue: 0.45) }
-        if u >= 6 { return Color(red: 1.0, green: 0.72, blue: 0.35) }
-        if u >= 3 { return Color(red: 0.95, green: 0.88, blue: 0.4) }
-        return Color.white.opacity(0.82)
+    var body: some View {
+        GeometryReader { geo in
+            let span = max(1, maxAll - minAll)
+            let x0 = CGFloat((lo - minAll) / span) * geo.size.width
+            let x1 = CGFloat((hi - minAll) / span) * geo.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.black.opacity(0.22))
+                Capsule()
+                    .fill(LinearGradient(colors: [Self.tint(lo), Self.tint(hi)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(6, x1 - x0))
+                    .offset(x: x0)
+                if let d = dot {
+                    Circle()
+                        .fill(Color.white)
+                        .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1.2))
+                        .frame(width: 6, height: 6)
+                        .offset(x: min(max(0, CGFloat((d - minAll) / span) * geo.size.width - 3), geo.size.width - 6))
+                }
+            }
+        }
+        .frame(height: 4)
     }
+}
 
-    private var emptyView: some View {
+private struct DayRow: View {
+    var day: WidgetDay
+    var snap: WidgetSnapshot
+    var minAll: Double
+    var maxAll: Double
+    var today: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(day.l)
+                .font(.system(size: 13, weight: .semibold))
+                .soft()
+                .frame(width: 46, alignment: .leading)
+                .lineLimit(1)
+            VStack(spacing: 0) {
+                WeatherGlyph(code: day.code, day: true, size: 15)
+                if let p = snap.pct(day.pop), (day.pop ?? 0) >= 30 {
+                    Text(p)
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundColor(cyan)
+                }
+            }
+            .frame(width: 26)
+            Text(snap.displayTemp(day.loC))
+                .font(.system(size: 13, weight: .semibold))
+                .soft(0.65)
+                .frame(width: 34, alignment: .trailing)
+            RangeBar(lo: day.loC, hi: day.hiC, minAll: minAll, maxAll: maxAll, dot: today ? snap.tempC : nil)
+            Text(snap.displayTemp(day.hiC))
+                .font(.system(size: 13, weight: .semibold))
+                .soft()
+                .frame(width: 34, alignment: .leading)
+        }
+        .frame(height: 24)
+    }
+}
+
+private struct LargeWidget: View {
+    var snap: WidgetSnapshot
+    var now: Date
+
+    var body: some View {
+        let hasHours = !snap.upcomingHours(2, at: now).isEmpty
+        let days = Array((snap.days ?? []).prefix(5))
         VStack(alignment: .leading, spacing: 8) {
-            Text("Solara")
-                .font(.headline)
-                .foregroundColor(.white)
-            Text("Open Solara once so weather can load on this widget.")
-                .font(.caption)
-                .foregroundColor(Color.white.opacity(0.75))
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    PlaceRow(name: snap.placeName, font: 16)
+                    BigTemp(text: snap.tempLabel, size: 50)
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    WeatherGlyph(code: snap.code, day: snap.daytime, size: 22)
+                        .padding(.top, 4)
+                    Text(snap.condition)
+                        .font(.system(size: 14, weight: .semibold))
+                        .soft()
+                        .lineLimit(1)
+                    HiLo(snap: snap, size: 13)
+                }
+                .frame(maxWidth: 170, alignment: .trailing)
+            }
+
             Spacer(minLength: 0)
+
+            if let hint = snap.dayHint, !hint.isEmpty {
+                HintLine(text: hint, size: 12)
+            }
+
+            if hasHours {
+                Panel { HourStrip(snap: snap, now: now, count: 6) }
+            }
+
+            if days.count >= 3 {
+                let minAll = days.map { $0.loC }.min() ?? 0
+                let maxAll = days.map { $0.hiC }.max() ?? 1
+                Panel {
+                    VStack(spacing: 2) {
+                        ForEach(Array(days.enumerated()), id: \.offset) { pair in
+                            DayRow(day: pair.element, snap: snap, minAll: minAll, maxAll: maxAll, today: pair.offset == 0)
+                        }
+                    }
+                }
+            } else {
+                ChipRow(snap: snap)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+// MARK: - Lock Screen
+
+@available(iOS 16.0, *)
+private struct CircularAccessory: View {
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        if let lo = snap.lowC, let hi = snap.highC, hi > lo {
+            Gauge(value: min(max(snap.tempC, lo), hi), in: lo ... hi) {
+                Image(systemName: weatherSymbol(snap.code, day: snap.daytime))
+            } currentValueLabel: {
+                Text(snap.tempLabel)
+            } minimumValueLabel: {
+                Text(snap.lowLabel ?? "")
+            } maximumValueLabel: {
+                Text(snap.highLabel ?? "")
+            }
+            .gaugeStyle(.accessoryCircular)
+        } else {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: weatherSymbol(snap.code, day: snap.daytime))
+                        .font(.system(size: 13))
+                    Text(snap.tempLabel)
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                }
+            }
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+private struct RectangularAccessory: View {
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Image(systemName: weatherSymbol(snap.code, day: snap.daytime))
+                    .font(.system(size: 13, weight: .semibold))
+                Text(snap.placeName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .widgetAccentable()
+            Text("\(snap.tempLabel) \(snap.condition)")
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if let hi = snap.highLabel, let lo = snap.lowLabel {
+                Text("H:\(hi) L:\(lo)")
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+@available(iOS 16.0, *)
+private struct InlineAccessory: View {
+    var snap: WidgetSnapshot
+
+    var body: some View {
+        Label("\(snap.tempLabel) \(snap.condition)", systemImage: weatherSymbol(snap.code, day: snap.daytime))
+    }
+}
+
+private struct EmptyWidget: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                SolaraMark(size: 14)
+                Text("Solara")
+                    .font(.system(size: 15, weight: .semibold))
+                    .soft()
+            }
+            Spacer(minLength: 0)
+            Text("Open Solara once and your weather will show up here.")
+                .font(.system(size: 12, weight: .medium))
+                .soft(0.8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
