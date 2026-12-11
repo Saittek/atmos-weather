@@ -18,7 +18,6 @@ import { detectLocale, t as translate } from './i18n/messages'
 // Apply before first paint of lazy routes (dashboard is not the only entry)
 bootstrapTheme()
 
-const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const ExplorePage = lazy(() => import('./redesign/ExplorePage').then((m) => ({ default: m.ExplorePage })))
 const HomePage = lazy(() => import('./redesign/HomePage').then((m) => ({ default: m.HomePage })))
 const RadarPage = lazy(() => import('./pages/RadarPage'))
@@ -90,24 +89,24 @@ export default function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/classic" element={<DashboardPage />} />
+          <Route path="/classic" element={<Navigate to="/" replace />} />
           <Route path="/explore" element={<ExplorePage />} />
-          <Route path="/radar" element={<RadarPage living />} />
-          <Route path="/radar-classic" element={<RadarPage />} />
-          <Route path="/globe" element={<GlobePage living />} />
-          <Route path="/globe-classic" element={<GlobePage />} />
-          <Route path="/earth" element={<GlobePage living />} />
-          <Route path="/chase" element={<StormChaserPage living />} />
-          <Route path="/chase-classic" element={<StormChaserPage />} />
-          <Route path="/storm" element={<StormChaserPage living />} />
-          <Route path="/stargaze" element={<StargazePage living />} />
-          <Route path="/stargaze-classic" element={<StargazePage />} />
-          <Route path="/astro" element={<StargazePage living />} />
-          <Route path="/stars" element={<StargazePage living />} />
+          <Route path="/radar" element={<RadarPage />} />
+          <Route path="/radar-classic" element={<Navigate to="/radar" replace />} />
+          <Route path="/globe" element={<GlobePage />} />
+          <Route path="/globe-classic" element={<Navigate to="/globe" replace />} />
+          <Route path="/earth" element={<GlobePage />} />
+          <Route path="/chase" element={<StormChaserPage />} />
+          <Route path="/chase-classic" element={<Navigate to="/chase" replace />} />
+          <Route path="/storm" element={<StormChaserPage />} />
+          <Route path="/stargaze" element={<StargazePage />} />
+          <Route path="/stargaze-classic" element={<Navigate to="/stargaze" replace />} />
+          <Route path="/astro" element={<StargazePage />} />
+          <Route path="/stars" element={<StargazePage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/forgot-password" element={<ResetPasswordPage />} />
           <Route path="/widget" element={<Navigate to="/" replace />} />
-          <Route path="/w" element={<DashboardPage />} />
+          <Route path="/w" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

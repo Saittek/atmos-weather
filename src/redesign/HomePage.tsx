@@ -32,6 +32,10 @@ import { playAmbience, stopAmbience } from './insights/ambience'
 import { shareSky } from './insights/shareCard'
 import { syncPrecipActivity } from './insights/liveActivity'
 import { isNativeApp, lightHaptic } from '../lib/native'
+import { useThreatProximity } from '../hooks/useThreatProximity'
+import { useRainWatch } from '../hooks/useRainWatch'
+import { useHomeAlerts } from '../hooks/useHomeAlerts'
+import { sameExactPlace } from '../hooks/useWeather'
 import './solara-home.css'
 import './solara-smart.css'
 
@@ -301,7 +305,9 @@ function PlacesSheet({
   follow,
   onFollow,
   geoLoading,
+  onSetHome,
 }: {
+  onSetHome: (l: LocationResult | null) => void
   onLocate: () => void
   follow: boolean
   onFollow: (on: boolean) => void
@@ -348,6 +354,15 @@ function PlacesSheet({
                 Save <strong>{current.name}</strong>
               </>
             )}
+          </span>
+        </button>
+      )}
+      {current && !currentIsHome && (
+        <button type="button" className="sx-row" onClick={() => onSetHome({ ...current, name: current.name.replace(/\s*\(Home\)$/, ''), gps: undefined })}>
+          <Icon.pin />
+          <span className="sx-row-main">
+            Set {current.name.replace(/\s*\(Home\)$/, '')} as home
+            <small className="sx-row-sub">Used for home alerts and the morning note</small>
           </span>
         </button>
       )}
@@ -509,6 +524,22 @@ export function HomePage() {
   }, [scrub])
 
   const scene: SceneKey = preview?.scene ?? scrubScene ?? view?.scene ?? 'cloudy'
+
+  // Severe-weather alerts in the background (were only running on the old dashboard)
+  const alertsOn = Boolean(w.notifyAlerts || w.severeMode)
+  useThreatProximity(location?.latitude, location?.longitude, {
+    enabled: Boolean(location && (w.severeMode || w.stormMode || w.notifyAlerts)),
+    maxKm: 60,
+  })
+  useRainWatch(w.favorites, w.notifyAlerts, location ?? null, w.homeLocation, w.workLocation)
+  useHomeAlerts({
+    home: w.homeLocation,
+    weather: weather ?? null,
+    units,
+    enabled: Boolean(w.homeLocation && alertsOn),
+    homeWeather: sameExactPlace(location, w.homeLocation) ? (weather ?? null) : null,
+    quietHours: { quietHoursEnabled: w.quietHoursEnabled, quietStart: w.quietStart, quietEnd: w.quietEnd },
+  })
 
   // Extras: insights data, notifications, sounds, haptics, Lock Screen countdown
   const smart = useSmartData(weather ?? null, location ?? null, units)
@@ -836,6 +867,7 @@ export function HomePage() {
             w.requestMyLocation()
           }}
           follow={w.followGps}
+          onSetHome={(l) => w.setHomeLocation(l)}
           onFollow={(on) => {
             if (on) setSheet(null)
             w.setFollowGps(on)

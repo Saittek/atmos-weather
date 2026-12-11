@@ -129,3 +129,8 @@
   .sx-tool { min-height: 64px; flex-direction: row; font-size: 14px; }
   .sx-scrub { display: none; }
 }
+
+/* Settings rows */
+.sx-row.is-static { cursor: default; }
+.sx-row-sub { display: block; font-size: 13px; color: var(--sx-muted); margin-top: 1px; }
+.sx-row-main strong { font-weight: 650; }

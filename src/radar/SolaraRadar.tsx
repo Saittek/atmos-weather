@@ -9,7 +9,6 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import '../lib/maplibreWorker'
 import './solara-radar.css'
 import {
-  RADAR_SOURCES,
   defaultSourceForLocation,
   fetchRainViewerMaps,
   getMapboxToken,
@@ -35,7 +34,6 @@ import {
 import { fetchFiresNear, type FireHotspot } from '../api/fires'
 import type { LocationResult } from '../api/types'
 import type { Units } from '../utils/format'
-import { formatRadarTime } from '../utils/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { isConstrainedDevice } from '../utils/device'
 import { RadarChrome } from '../redesign/RadarChrome'
@@ -550,7 +548,6 @@ export function SolaraRadar({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [rvHost, setRvHost] = useState('https://tilecache.rainviewer.com')
-  const [fullscreen, setFullscreen] = useState(false)
   const [inView, setInView] = useState(true)
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
@@ -726,7 +723,7 @@ export function SolaraRadar({
       }
     }, 80)
     return () => window.clearTimeout(t)
-  }, [inView, fullscreen, pageMode, mapReady])
+  }, [inView, pageMode, mapReady])
 
   // Camera + place pin
   useEffect(() => {
@@ -1202,18 +1199,12 @@ export function SolaraRadar({
     })
   }
 
-  const timeLabel = frame
-    ? formatRadarTime(frame.time)
-    : loading
-      ? te('radar.loadingName', { name: meta.name })
-      : '—'
-
   return (
     <section
       ref={(n) => {
         wrapRef.current = n
       }}
-      className={`panel radar-panel solara-radar ${pageMode ? 'is-page radar-page-mode' : 'is-compact radar-compact'} ${fullscreen ? 'is-fullscreen' : ''} ${peek ? 'is-peek' : ''} ${living ? 'rx-living' : ''}`}
+      className={`panel radar-panel solara-radar ${pageMode ? 'is-page radar-page-mode' : 'is-compact radar-compact'} ${peek ? 'is-peek' : ''} ${living ? 'rx-living' : ''}`}
       id={mapId}
     >
       <div className="sr-stage">
@@ -1223,16 +1214,6 @@ export function SolaraRadar({
           role="img"
           aria-label={`Radar for ${placeName}`}
         />
-
-        {!living && (
-        <div className="sr-legend" aria-hidden>
-          <div className="sr-legend-bar" />
-          <div className="sr-legend-row">
-            <span>{te('radar.light')}</span>
-            <span>{te('radar.severe')}</span>
-          </div>
-        </div>
-        )}
 
         {warming && playing && (
           <div className="sr-status" role="status">
@@ -1291,147 +1272,6 @@ export function SolaraRadar({
         />
       )}
 
-      {!peek && !living && (
-      <div className="sr-dock">
-        <div className="sr-row sr-row-main">
-          <div className="sr-time">
-            {timeLabel}
-            {frames.length > 0 && (
-              <em>
-                {frameIdx + 1}/{frames.length}
-              </em>
-            )}
-            {hd && (
-              <span className="sr-hd-badge" style={{ marginLeft: '0.4rem' }}>
-                HD
-              </span>
-            )}
-          </div>
-          <div className="sr-row">
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={togglePlay}
-              disabled={frames.length < 2}
-            >
-              {playing ? te('radar.pause') : te('radar.play')}
-            </button>
-            <select
-              className="sr-product"
-              value={speed}
-              onChange={(e) => setSpeed(e.target.value as SpeedKey)}
-              aria-label={te('radar.speed')}
-            >
-              <option value="slow">{te('radar.slow')}</option>
-              <option value="normal">{te('radar.normal')}</option>
-              <option value="fast">{te('radar.fast')}</option>
-            </select>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => setFullscreen((f) => !f)}
-            >
-              {fullscreen ? te('radar.exitFullscreen') : te('radar.fullscreen')}
-            </button>
-          </div>
-        </div>
-
-        <input
-          className="sr-scrub"
-          type="range"
-          min={0}
-          max={Math.max(0, frames.length - 1)}
-          value={frameIdx}
-          disabled={!frames.length}
-          onChange={(e) => {
-            wantPlay.current = false
-            setPlaying(false)
-            setFrameIdx(Number(e.target.value))
-          }}
-          aria-label={te('radar.timeline')}
-        />
-
-        <div className="sr-row">
-          <select
-            className="sr-product"
-            value={product}
-            onChange={(e) => setProduct(e.target.value as RadarSourceId)}
-            aria-label={te('common.source')}
-          >
-            {RADAR_SOURCES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="sr-product"
-            value={basemap}
-            onChange={(e) => setBasemap(e.target.value as BasemapId)}
-            aria-label={te('radar.basemap')}
-          >
-            <option value="dark">{te('radar.basemapDark')}</option>
-            <option value="street">{te('radar.basemapStreet')}</option>
-            <option value="sat">{te('radar.basemapSat')}</option>
-          </select>
-          <label
-            className="chip-btn"
-            style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}
-          >
-            <span>{te('common.opacity')}</span>
-            <input
-              type="range"
-              min={0.35}
-              max={1}
-              step={0.05}
-              value={opacity}
-              onChange={(e) => setOpacity(Number(e.target.value))}
-              style={{ width: '4.5rem' }}
-            />
-          </label>
-        </div>
-
-        <div className="sr-layers" role="group" aria-label={te('radar.overlays')}>
-          <button
-            type="button"
-            className={`chip-btn ${showWarn ? 'is-on' : ''}`}
-            onClick={() => setShowWarn((v) => !v)}
-          >
-            {te('radar.warnWatch')}
-          </button>
-          <button
-            type="button"
-            className={`chip-btn ${showReports ? 'is-on' : ''}`}
-            onClick={() => setShowReports((v) => !v)}
-          >
-            {te('radar.reports')}
-          </button>
-          <button
-            type="button"
-            className={`chip-btn ${showTracks ? 'is-on' : ''}`}
-            onClick={() => setShowTracks((v) => !v)}
-            title={te('radar.titleTracks')}
-          >
-            {te('radar.tracks')}
-          </button>
-          <button
-            type="button"
-            className={`chip-btn ${showVel ? 'is-on' : ''}`}
-            onClick={() => setShowVel((v) => !v)}
-            title={te('radar.titleVelocity')}
-          >
-            {te('radar.velocity')}
-          </button>
-          <button
-            type="button"
-            className={`chip-btn ${showFires ? 'is-on' : ''}`}
-            onClick={() => setShowFires((v) => !v)}
-          >
-            {te('radar.fires')}
-          </button>
-        </div>
-      </div>
-      )}
     </section>
   )
 }

@@ -3,12 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useWeather } from '../hooks/useWeather'
 import { useThreatProximity } from '../hooks/useThreatProximity'
 import { Alerts } from '../components/Alerts'
-import { SearchBar } from '../components/SearchBar'
 import { Sounding } from '../components/Sounding'
 import { SpcMdPanel } from '../components/SpcMdPanel'
 import { ThreatBanner } from '../components/ThreatBanner'
 import { Tropical } from '../components/Tropical'
-import { UnitToggle } from '../components/UnitToggle'
 import type { MapFocusRequest } from '../radar'
 import { fetchStormEnv, shareChaseUrl, type StormEnvSnapshot } from '../api/weather'
 import type { LocationResult } from '../api/types'
@@ -22,7 +20,6 @@ import {
 } from '../utils/stormChaser'
 import { shareBriefingCard } from '../utils/shareBriefingCard'
 import { filterActiveAlerts } from '../utils/activeAlerts'
-import { ModePageShell } from '../components/ModePageShell'
 import { ChaserShell } from '../redesign/ChaserShell'
 import { sceneFor } from '../redesign/scene'
 
@@ -101,7 +98,7 @@ const CX_TABS: { id: CxTab; label: string }[] = [
   { id: 'links', label: 'Links' },
 ]
 
-export default function StormChaserPage({ living = false }: { living?: boolean } = {}) {
+export default function StormChaserPage() {
   const [cxTab, setCxTab] = useState<CxTab>('overview')
   const [params, setSearchParams] = useSearchParams()
   const {
@@ -116,12 +113,10 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
     loadForLocation,
     requestMyLocation,
     geoLoading,
-    setUnits,
     refresh,
     stormMode,
     setStormMode,
     homeLocation,
-    goHome,
   } = useWeather()
 
   const [stormEnv, setStormEnv] = useState<StormEnvSnapshot | null>(null)
@@ -212,9 +207,6 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
     )
   }, [weather, profile, activeAlerts, units, stormEnv, place?.name])
 
-  const homeLink = place
-    ? `/?lat=${place.latitude.toFixed(4)}&lon=${place.longitude.toFixed(4)}&name=${encodeURIComponent(place.name)}`
-    : '/'
   const radarLink = place
     ? `/radar?lat=${place.latitude.toFixed(4)}&lon=${place.longitude.toFixed(4)}&name=${encodeURIComponent(place.name)}`
     : '/radar'
@@ -281,7 +273,7 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
   const onJumpThreat = useCallback((t: NearbyThreat) => {
     const c = t.centroid
     if (!c) return
-    if (living) setCxTab('radar')
+    setCxTab('radar')
     focusTokenRef.current += 1
     setFocusRequest({
       lat: c.lat,
@@ -293,7 +285,7 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
       behavior: 'smooth',
       block: 'center',
     })
-  }, [living])
+  }, [])
 
   const onRefresh = () => {
     refresh()
@@ -349,7 +341,7 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
       {weather && place && brief && (
         <main className="chaser-main">
           {/* Radar first on mobile via CSS order */}
-          {(!living || cxTab === 'radar') && (
+          {(cxTab === 'radar') && (
           <section data-cx-tab="radar" className="chaser-section chaser-radar-wrap chaser-order-radar">
             <div className="chaser-section-head">
               <h2>Live radar</h2>
@@ -378,7 +370,7 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
                 focusRequest={focusRequest}
                 threatPolygons={threat.warnings}
                 homeLocation={homeLocation}
-                chrome={living ? 'living' : 'classic'}
+                chrome="living"
                 countryCode={place.country_code ?? null}
               />
             </Suspense>
@@ -576,84 +568,19 @@ export default function StormChaserPage({ living = false }: { living?: boolean }
     </>
   )
 
-  if (living) {
-    return (
-      <ChaserShell
-        placeName={place?.name}
-        scene={weather?.current ? sceneFor(weather.current.weather_code, weather.current.is_day === 1) : 'storm'}
-        onRefresh={onRefresh}
-        refreshing={refreshing || envLoading}
-        onShare={brief ? () => void onShare() : undefined}
-        shareMsg={shareMsg}
-        tab={cxTab}
-        tabs={CX_TABS}
-        onTab={(t) => setCxTab(t as CxTab)}
-      >
-        {body}
-      </ChaserShell>
-    )
-  }
-
   return (
-    <ModePageShell
-      mode="chase"
-      title="Storm Chasers"
-      subtitle={place?.name || 'Search a location to begin'}
-      emoji="🌪"
-      backTo={homeLink}
-      className="chaser-page app"
-      fullViewport={false}
-      actions={
-        <>
-          {homeLocation && (
-            <button
-              type="button"
-              className="chip-btn"
-              title={`Go home · ${homeLocation.name || 'Home'}`}
-              onClick={() => goHome()}
-            >
-              🏠
-            </button>
-          )}
-          <UnitToggle units={units} onChange={setUnits} />
-          <button
-            type="button"
-            className="chip-btn"
-            onClick={onRefresh}
-            disabled={refreshing || envLoading}
-            title="Refresh weather + CAPE"
-          >
-            {refreshing || envLoading ? '…' : '↻'}
-          </button>
-          <button
-            type="button"
-            className="chip-btn chaser-pack-btn"
-            onClick={() => void onShare()}
-            disabled={!brief}
-            title="Share chase pack image + text"
-          >
-            {shareMsg ?? '📦 Pack'}
-          </button>
-        </>
-      }
-      belowBar={
-        <>
-          <div className="chaser-search-row mode-page-search">
-            <SearchBar
-              onSelect={onSelect}
-              onUseLocation={() => void requestMyLocation()}
-              geoLoading={geoLoading}
-            />
-          </div>
-          <p className="chaser-disclaimer mode-page-disclaimer">
-            Decision support for awareness only — not a chase briefing. Always use{' '}
-            <strong>NWS / ECCC alerts</strong> and <strong>SPC</strong> products. Never drive into a
-            core or floodwater.
-          </p>
-        </>
-      }
+    <ChaserShell
+      placeName={place?.name}
+      scene={weather?.current ? sceneFor(weather.current.weather_code, weather.current.is_day === 1) : 'storm'}
+      onRefresh={onRefresh}
+      refreshing={refreshing || envLoading}
+      onShare={brief ? () => void onShare() : undefined}
+      shareMsg={shareMsg}
+      tab={cxTab}
+      tabs={CX_TABS}
+      onTab={(t) => setCxTab(t as CxTab)}
     >
       {body}
-    </ModePageShell>
+    </ChaserShell>
   )
 }
