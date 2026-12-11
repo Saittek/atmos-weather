@@ -5,8 +5,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useWeather, sameExactPlace } from '../hooks/useWeather'
-import { SearchBar } from '../components/SearchBar'
-import { UnitToggle } from '../components/UnitToggle'
 import { MoonPhaseIcon } from '../components/MoonPhaseIcon'
 import { ClearSkyChart } from '../components/ClearSkyChart'
 import type { LocationResult } from '../api/types'
@@ -42,7 +40,6 @@ import {
   removeDarkSite,
   type DarkSite,
 } from '../utils/darkSites'
-import { ModePageShell } from '../components/ModePageShell'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { StargazeShell } from '../redesign/StargazeShell'
 
@@ -79,7 +76,7 @@ const SG_TABS: { id: SgTab; label: string }[] = [
   { id: 'tools', label: 'Tools' },
 ]
 
-export default function StargazePage({ living = false }: { living?: boolean } = {}) {
+export default function StargazePage() {
   const [sgTab, setSgTab] = useState<SgTab>('tonight')
   const { te } = useI18n()
   const [params, setSearchParams] = useSearchParams()
@@ -95,10 +92,8 @@ export default function StargazePage({ living = false }: { living?: boolean } = 
     loadForLocation,
     requestMyLocation,
     geoLoading,
-    setUnits,
     refresh,
     homeLocation,
-    goHome,
   } = useWeather()
 
   const [shareMsg, setShareMsg] = useState<string | null>(null)
@@ -683,7 +678,7 @@ export default function StargazePage({ living = false }: { living?: boolean } = 
                 )}
               </section>
 
-              {location && (!living || sgTab === 'tonight') && (
+              {location && (sgTab === 'tonight') && (
                 <section data-sg-tab="tonight" className="panel sg-live-clouds" aria-label={te('sg.liveClouds')}>
                   <div className="panel-header">
                     <h2>{te('sg.liveClouds')}</h2>
@@ -701,7 +696,7 @@ export default function StargazePage({ living = false }: { living?: boolean } = 
                 </section>
               )}
 
-              {location && (!living || sgTab === 'tools') && (
+              {location && (sgTab === 'tools') && (
                 <section data-sg-tab="tools" className="panel" aria-label={te('sg.lightMap')}>
                   <div className="panel-header">
                     <h2>{te('sg.lightMap')}</h2>
@@ -1106,64 +1101,18 @@ export default function StargazePage({ living = false }: { living?: boolean } = 
         </main>
   )
 
-  if (living) {
-    return (
-      <StargazeShell
-        placeName={location?.name}
-        redMode={redMode}
-        onToggleRed={toggleRed}
-        onRefresh={() => refresh()}
-        refreshing={refreshing || loading}
-        tab={sgTab}
-        tabs={SG_TABS}
-        onTab={(t) => setSgTab(t as SgTab)}
-      >
-        {body}
-      </StargazeShell>
-    )
-  }
-
   return (
-    <ModePageShell
-      mode="stargaze"
-      title={te('sg.title')}
-      subtitle={location?.name}
-      emoji="✨"
-      className={`sg-page app${redMode ? ' sg-red' : ''}`}
-      actions={
-        <>
-          <button
-            type="button"
-            className={`chip-btn${redMode ? ' on' : ''}`}
-            onClick={toggleRed}
-            title={te('sg.redTitle')}
-          >
-            {te('sg.red')}
-          </button>
-          <UnitToggle units={units} onChange={setUnits} />
-          <button
-            type="button"
-            className="chip-btn"
-            onClick={() => refresh()}
-            disabled={refreshing || loading}
-          >
-            {refreshing ? '…' : '↻'}
-          </button>
-        </>
-      }
-      belowBar={
-        <div className="sg-search-row mode-page-search">
-          <SearchBar
-            onSelect={onSelect}
-            onUseLocation={() => void requestMyLocation()}
-            geoLoading={geoLoading}
-            home={homeLocation}
-            onGoHome={() => goHome()}
-          />
-        </div>
-      }
+    <StargazeShell
+      placeName={location?.name}
+      redMode={redMode}
+      onToggleRed={toggleRed}
+      onRefresh={() => refresh()}
+      refreshing={refreshing || loading}
+      tab={sgTab}
+      tabs={SG_TABS}
+      onTab={(t) => setSgTab(t as SgTab)}
     >
       {body}
-    </ModePageShell>
+    </StargazeShell>
   )
 }

@@ -1,15 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { reverseGeocode } from '../api/weather'
 import type { LocationResult } from '../api/types'
 import type { Units } from '../utils/format'
-import { useI18n } from '../i18n/I18nProvider'
-import { ModePageShell } from '../components/ModePageShell'
 import { RadarScreen } from '../redesign/RadarScreen'
-
-const RadarMap = lazy(() =>
-  import('../components/RadarMap').then((m) => ({ default: m.RadarMap })),
-)
 
 function readStoredPrefs(): {
   lastLocation: LocationResult | null
@@ -57,8 +51,7 @@ const FALLBACK: LocationResult = {
  * Full-viewport radar experience at /radar
  * Query: ?lat=&lon=&name=&units=
  */
-export default function RadarPage({ living = false }: { living?: boolean } = {}) {
-  const { t } = useI18n()
+export default function RadarPage() {
   const [params] = useSearchParams()
   const stored = useMemo(() => readStoredPrefs(), [])
   const [place, setPlace] = useState<LocationResult>(() => {
@@ -110,49 +103,5 @@ export default function RadarPage({ living = false }: { living?: boolean } = {})
     }
   }, [params])
 
-  const backQuery = useMemo(() => {
-    const q = new URLSearchParams()
-    q.set('lat', place.latitude.toFixed(4))
-    q.set('lon', place.longitude.toFixed(4))
-    q.set('name', place.name)
-    return `/?${q.toString()}`
-  }, [place])
-
-  if (living) {
-    return <RadarScreen place={place} units={units} homeLocation={homeLocation} />
-  }
-
-  return (
-    <ModePageShell
-      mode="radar"
-      title={t('page.radar')}
-      subtitle={place.name}
-      emoji="📡"
-      backTo={backQuery}
-      backLabel={t('page.back')}
-      fullViewport
-      className="radar-page"
-    >
-      <Suspense
-        fallback={
-          <div className="map-chunk-fallback radar-page-fallback mode-page-loading" role="status">
-            <div className="spinner large" />
-            <span>Loading radar…</span>
-          </div>
-        }
-      >
-        <RadarMap
-          lat={place.latitude}
-          lon={place.longitude}
-          placeName={place.name}
-          units={units}
-          severeMode
-          chaserOverlays
-          mapId="radar-page-map"
-          pageMode
-          homeLocation={homeLocation}
-        />
-      </Suspense>
-    </ModePageShell>
-  )
+  return <RadarScreen place={place} units={units} homeLocation={homeLocation} />
 }

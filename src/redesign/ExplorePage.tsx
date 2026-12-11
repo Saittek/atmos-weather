@@ -9,13 +9,15 @@ import { SkyBackground } from './SkyBackground'
 import { sceneFor } from './scene'
 import { Icon } from './icons'
 import { TabBar } from './TabBar'
+import { SettingsCard } from './SettingsCard'
 import './solara-home.css'
 import './solara-explore.css'
+import './solara-smart.css'
 
 /** Explore hub: big cards for each special mode, each with a live one-line teaser. */
 export function ExplorePage() {
   const w = useWeather()
-  const { weather, location, air, units } = w
+  const { weather, location, air } = w
   const alerts = useMemo(() => filterActiveAlerts(w.alerts), [w.alerts])
 
   const scene = useMemo(() => {
@@ -89,28 +91,7 @@ export function ExplorePage() {
           <span className="ex-sub">Spin the planet to see clouds, rain and storms everywhere</span>
         </Link>
 
-        <section className="ex-tools" aria-label="More">
-          <Link to={`/radar${q}`} className="ex-tool sx-glass">
-            <Icon.radar size={22} />
-            <span>Radar</span>
-          </Link>
-          <Link to="/classic" className="ex-tool sx-glass">
-            <Icon.layout size={22} />
-            <span>All panels</span>
-          </Link>
-        </section>
-
-        <section className="sx-card sx-glass ex-settings" aria-label="Settings">
-          <p className="sx-label">Units</p>
-          <div className="sx-seg" role="group" aria-label="Units">
-            <button type="button" aria-pressed={units === 'metric'} onClick={() => w.setUnits('metric')}>
-              °C · km/h
-            </button>
-            <button type="button" aria-pressed={units === 'imperial'} onClick={() => w.setUnits('imperial')}>
-              °F · mph
-            </button>
-          </div>
-        </section>
+        <SettingsCard w={w} />
       </main>
       <TabBar active="explore" alertCount={alerts.length} />
     </div>

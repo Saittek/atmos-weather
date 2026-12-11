@@ -13,6 +13,8 @@
   border: 0; border-radius: 0; box-shadow: none;
 }
 .solara-radar.rx-living .sr-map { min-height: 0; }
+/* Loading / warming pill sits under the place pill, not on top of it */
+.rx-living .sr-status:not(.is-error) { top: calc(env(safe-area-inset-top, 0px) + 68px); }
 .rx-living .maplibregl-ctrl-top-right { top: calc(env(safe-area-inset-top, 0px) + 66px); }
 .rx-living .maplibregl-ctrl-bottom-right,
 .rx-living .maplibregl-ctrl-bottom-left { bottom: calc(env(safe-area-inset-bottom, 0px) + 236px); }
@@ -119,6 +121,7 @@
   .rx-timeline { bottom: 24px; }
   .rx-place { top: 24px; left: 24px; }
   .rx-layers-btn { top: 24px; right: 24px; }
+  .rx-living .sr-status:not(.is-error) { top: 84px; }
   .rx-living .maplibregl-ctrl-top-right { top: 80px; right: 14px; }
   .rx-living .maplibregl-ctrl-bottom-right, .rx-living .maplibregl-ctrl-bottom-left { bottom: 180px; }
 }

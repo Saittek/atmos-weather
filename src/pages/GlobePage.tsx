@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, useCallback, useState } from 'react'
 import { useI18n } from '../i18n/I18nProvider'
-import { ModePageShell } from '../components/ModePageShell'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { GlobeShell } from '../redesign/GlobeShell'
 import {
@@ -24,7 +23,7 @@ const MODES: { id: GlobeMode; labelKey: string }[] = [
  * Full-screen Mission Earth — 3D globe with radar / storms / eclipses.
  * Route: /globe · /earth
  */
-export default function GlobePage({ living = false }: { living?: boolean } = {}) {
+export default function GlobePage() {
   const { te } = useI18n()
   const [mode, setMode] = useState<GlobeMode>(() => loadGlobePrefs().mode)
 
@@ -33,59 +32,16 @@ export default function GlobePage({ living = false }: { living?: boolean } = {})
     saveGlobePrefs({ mode: m })
   }, [])
 
-  if (living) {
-    return (
-      <GlobeShell
-        modes={MODES.map((m) => ({ id: m.id, label: te(m.labelKey as 'globe.modeRadar') }))}
-        mode={mode}
-        onMode={(m) => onMode(m as GlobeMode)}
-        loadingLabel={te('globe.loading')}
-      >
-        <ErrorBoundary compact label="Earth hit a problem">
-          <GlobalRadarGlobe missionMode={mode} onMissionModeChange={onMode} />
-        </ErrorBoundary>
-      </GlobeShell>
-    )
-  }
-
   return (
-    <ModePageShell
-      mode="globe"
-      title={te('globe.title')}
-      subtitle={te('globe.subtitle')}
-      emoji="🌍"
-      backLabel={te('globe.back')}
-      fullViewport
-      className="globe-page globe-mission"
-      center={
-        <div className="globe-mode-segment mode-segment" role="tablist" aria-label={te('globe.modeAria')}>
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === m.id}
-              className={`globe-mode-chip mode-segment-chip ${mode === m.id ? 'is-active' : ''}`}
-              onClick={() => onMode(m.id)}
-            >
-              {te(m.labelKey as 'globe.modeRadar')}
-            </button>
-          ))}
-        </div>
-      }
+    <GlobeShell
+      modes={MODES.map((m) => ({ id: m.id, label: te(m.labelKey as 'globe.modeRadar') }))}
+      mode={mode}
+      onMode={(m) => onMode(m as GlobeMode)}
+      loadingLabel={te('globe.loading')}
     >
-      <Suspense
-        fallback={
-          <div className="globe-overlay-msg mode-page-loading" role="status">
-            <div className="spinner large" />
-            <span>{te('globe.loading')}</span>
-          </div>
-        }
-      >
-        <ErrorBoundary compact label="Earth hit a problem">
-          <GlobalRadarGlobe missionMode={mode} onMissionModeChange={onMode} />
-        </ErrorBoundary>
-      </Suspense>
-    </ModePageShell>
+      <ErrorBoundary compact label="Earth hit a problem">
+        <GlobalRadarGlobe missionMode={mode} onMissionModeChange={onMode} />
+      </ErrorBoundary>
+    </GlobeShell>
   )
 }
