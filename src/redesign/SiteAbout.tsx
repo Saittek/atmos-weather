@@ -1,4 +1,4 @@
-/** "About Solara" block at the bottom of Today — real text for readers and search engines. */
+/** Collapsed "About Solara" row at the bottom of Today — opens on tap; still readable by search engines. */
 const GUIDES: [string, string][] = [
   ['/guides/reading-weather-radar', 'How to read weather radar'],
   ['/guides/wind-chill-and-extreme-cold', 'Wind chill and extreme cold'],
@@ -9,8 +9,8 @@ const GUIDES: [string, string][] = [
 
 export function SiteAbout() {
   return (
-    <footer className="sx-about" aria-labelledby="sx-about-title">
-      <h2 id="sx-about-title">About Solara</h2>
+    <details className="sx-about">
+      <summary>About Solara &amp; weather guides</summary>
       <p>
         Solara is a free weather app for Canada and the United States, made by an independent developer in
         Saskatchewan. Canadian forecasts come from Environment and Climate Change Canada’s GEM model, with live
@@ -32,6 +32,6 @@ export function SiteAbout() {
         <a href="/support">Support</a>
         <a href="/privacy">Privacy</a>
       </nav>
-    </footer>
+    </details>
   )
 }
