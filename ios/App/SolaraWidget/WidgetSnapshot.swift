@@ -519,9 +519,21 @@ enum OpenMeteoWidgetFetch {
     ) -> String? {
         if code >= 95 { return "Thunderstorm risk today" }
         if code >= 71 && code <= 77 { return "Snow in the forecast" }
-        if let p = pop, p >= 60 { return "Rain likely · \(p)% chance" }
-        if let p = pop, p >= 40 { return "Showers possible today" }
-        if let mm = precipMm, mm >= 5 { return "Wet day · ~\(Int(round(mm))) mm" }
+        // Below about freezing all day, precipitation falls as snow; just above it, a mix
+        let wintry: Bool = (highC ?? 10) <= 1
+        let mixy: Bool = !wintry && (highC ?? 10) <= 3
+        if code == 56 || code == 57 || code == 66 || code == 67 { return "Freezing rain risk today" }
+        if let p = pop, p >= 60 {
+            if wintry { return "Snow likely · \(p)% chance" }
+            if mixy { return "Wintry mix likely · \(p)% chance" }
+            return "Rain likely · \(p)% chance"
+        }
+        if let p = pop, p >= 40 {
+            if wintry { return "Flurries possible today" }
+            if mixy { return "Wintry mix possible today" }
+            return "Showers possible today"
+        }
+        if let mm = precipMm, mm >= 5, !wintry { return "Wet day · ~\(Int(round(mm))) mm" }
         if let uv = uvMax, uv >= 8 { return "Very high UV — cover up" }
         if let uv = uvMax, uv >= 6 { return "High UV this afternoon" }
         if let w = windKmh, w >= 45 { return "Windy — gusty conditions" }
