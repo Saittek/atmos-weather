@@ -82,6 +82,15 @@
   display: flex; flex-direction: column; gap: 12px;
 }
 .sx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sx-top-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.sx-save { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 14px; margin: 4px 0 6px; border-radius: 14px; background: rgba(255, 215, 106, 0.12); border: 1px solid rgba(255, 215, 106, 0.35); text-align: left; font-size: 16px; }
+.sx-save.is-saved { background: rgba(255, 255, 255, 0.08); border-color: var(--sx-line); }
+.sx-place-row { display: flex; align-items: center; gap: 4px; }
+.sx-place-row .sx-row { flex: 1; min-width: 0; }
+.sx-row-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-row.is-current, .sx-place-row.is-current .sx-row { background: rgba(255, 255, 255, 0.08); }
+.sx-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(125, 211, 252, 0.2); color: #bfe8ff; flex-shrink: 0; }
+.sx-row-add { margin-top: 6px; color: rgba(255, 255, 255, 0.85); }
 .sx-place { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 .sx-updated { font-size: 13px; color: var(--sx-muted); padding: 2px 0; min-height: 24px; text-align: left; }
 .sx-round { width: 44px; height: 44px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -244,9 +253,9 @@ p.sx-label { margin: 16px 4px 6px; }
   /* The bigger sky elements suit a wide screen */
   /* Sun / moon sit above the hero, clear of the forecast column */
   /* Top-right gap between the menu and the search button, clear of the place name and cards */
-  .sx-sun { top: 22px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 96px); width: 58px; height: 58px; box-shadow: 0 0 40px 14px rgba(255, 220, 130, 0.5); }
+  .sx-sun { top: 22px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 124px); width: 58px; height: 58px; box-shadow: 0 0 40px 14px rgba(255, 220, 130, 0.5); }
   .sx-sun-glow { top: -150px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) - 80px); width: 400px; height: 400px; }
-  .sx-moon { top: 28px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 100px); width: 46px; height: 46px; }
+  .sx-moon { top: 28px; left: auto; right: calc(max(40px, (100vw - 1160px) / 2) + 128px); width: 46px; height: 46px; }
 }
 
 /* ---------- Desktop Today (DesktopHome) ---------- */
