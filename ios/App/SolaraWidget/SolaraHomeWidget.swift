@@ -830,7 +830,56 @@ private struct DayRow: View {
                 .soft()
                 .frame(width: 34, alignment: .leading)
         }
-        .frame(height: 24)
+        // Rows share whatever height the large widget has, so the list fills the tile
+        .frame(minHeight: 22, maxHeight: .infinity)
+    }
+}
+
+/// Today's numbers as tiles; fills the large widget when there are no forecast days yet
+private struct MetricGrid: View {
+    var snap: WidgetSnapshot
+
+    private var items: [(String, String, String)] {
+        var list: [(String, String, String)] = []
+        if let f = snap.feelsLabel { list.append(("thermometer.medium", "Feels like", f)) }
+        if let w = snap.windFullLabel { list.append(("wind", "Wind", w)) }
+        if let p = snap.pop { list.append(("drop.fill", "Precip chance", "\(p)%")) }
+        if let h = snap.humidity { list.append(("humidity.fill", "Humidity", "\(h)%")) }
+        if let u = snap.uvLabel { list.append(("sun.max.fill", "UV index", u.replacingOccurrences(of: "UV ", with: ""))) }
+        if let r = snap.sunriseLabel, let st = snap.sunsetLabel { list.append(("sunrise.fill", "Sun", "\(r) – \(st)")) }
+        return Array(list.prefix(6))
+    }
+
+    var body: some View {
+        let rows: [[(String, String, String)]] = stride(from: 0, to: items.count, by: 2).map { i in
+            Array(items[i ..< min(i + 2, items.count)])
+        }
+        VStack(spacing: 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { row in
+                HStack(spacing: 8) {
+                    ForEach(Array(row.element.enumerated()), id: \.offset) { cell in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 4) {
+                                Image(systemName: cell.element.0).font(.system(size: 10, weight: .semibold))
+                                Text(cell.element.1.uppercased()).font(.system(size: 9, weight: .bold)).tracking(0.4)
+                            }
+                            .soft(0.65)
+                            Text(cell.element.2)
+                                .font(.system(size: 15, weight: .semibold))
+                                .soft()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.11))
+                        )
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 
@@ -860,8 +909,6 @@ private struct LargeWidget: View {
                 .frame(maxWidth: 170, alignment: .trailing)
             }
 
-            Spacer(minLength: 0)
-
             if let hint = snap.dayHint, !hint.isEmpty {
                 HintLine(text: hint, size: 12)
             }
@@ -879,9 +926,10 @@ private struct LargeWidget: View {
                             DayRow(day: pair.element, snap: snap, minAll: minAll, maxAll: maxAll, today: pair.offset == 0)
                         }
                     }
+                    .frame(maxHeight: .infinity)
                 }
             } else {
-                ChipRow(snap: snap)
+                MetricGrid(snap: snap)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
