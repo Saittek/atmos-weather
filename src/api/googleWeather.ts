@@ -14,7 +14,7 @@ function looksLikeWeatherData(data: unknown): data is WeatherData {
 export async function fetchGoogleWeather(
   lat: number,
   lon: number,
-  opts?: { lite?: boolean },
+  opts?: { lite?: boolean; country?: string },
 ): Promise<WeatherData> {
   const base = getApiBase()
   const params = new URLSearchParams({
@@ -22,6 +22,7 @@ export async function fetchGoogleWeather(
     lon: String(lon),
   })
   if (opts?.lite) params.set('lite', '1')
+  if (opts?.country) params.set('country', opts.country.toUpperCase())
 
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 14_000)

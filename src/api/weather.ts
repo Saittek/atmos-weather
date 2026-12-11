@@ -83,6 +83,8 @@ export type FetchWeatherOpts = {
    * ~40–60% less JSON than the desktop request.
    */
   lite?: boolean
+  /** ISO country code of the place; 'CA' uses Environment Canada's forecast */
+  country?: string
 }
 
 async function attachMetar(
@@ -155,7 +157,7 @@ export async function fetchWeather(
   opts?: FetchWeatherOpts,
 ): Promise<WeatherData> {
   const lite = Boolean(opts?.lite)
-  const googleKey = cacheKey(lat, lon, `${lite ? 'lite' : 'full'}:google`)
+  const googleKey = cacheKey(lat, lon, `${lite ? 'lite' : 'full'}:fc2`)
 
   const googleHit = forecastCache.get(googleKey)
   if (googleHit && Date.now() - googleHit.at < FORECAST_TTL_MS) {
@@ -169,7 +171,7 @@ export async function fetchWeather(
 
   let forecast: WeatherData
   try {
-    forecast = await fetchGoogleWeather(lat, lon, { lite })
+    forecast = await fetchGoogleWeather(lat, lon, { lite, country: opts?.country })
   } catch (googleErr) {
     console.warn('[weather] Google forecast failed, using Open-Meteo backup', googleErr)
     try {

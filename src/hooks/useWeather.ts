@@ -54,6 +54,16 @@ export interface Prefs {
   quietStart: string
   /** "HH:MM" 24h */
   quietEnd: string
+  /** "My Location": open to where the device is and follow it while the app is in use */
+  followGps?: boolean
+}
+
+function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const r = Math.PI / 180
+  const dLat = (b.latitude - a.latitude) * r
+  const dLon = (b.longitude - a.longitude) * r
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(dLon / 2) ** 2
+  return 12742 * Math.asin(Math.sqrt(h))
 }
 
 function loadPrefs(): Prefs {
@@ -75,6 +85,7 @@ function loadPrefs(): Prefs {
         quietHoursEnabled: p.quietHoursEnabled ?? false,
         quietStart: typeof p.quietStart === 'string' ? p.quietStart : '22:00',
         quietEnd: typeof p.quietEnd === 'string' ? p.quietEnd : '07:00',
+        followGps: p.followGps ?? false,
       }
     }
     const old = localStorage.getItem('atmos-weather-prefs')
@@ -239,6 +250,8 @@ export function useWeather() {
   const initialLoadDone = useRef(false)
   const fetchGen = useRef(0)
   const notifiedRef = useRef<Set<string>>(loadNotified())
+  /** Following GPS but the user is looking at another place: don't pull them back on resume */
+  const viewingOtherRef = useRef(false)
   const locationRef = useRef(location)
   locationRef.current = location
   const weatherRef = useRef(weather)
@@ -330,7 +343,9 @@ export function useWeather() {
 
     skipCloudPush.current = true
     const local = prefsRef.current
-    const merged = cloudToPrefs(cloudData, local)
+    // Following GPS is per device: keep this phone's setting and its current place
+    const merged = { ...cloudToPrefs(cloudData, local), followGps: local.followGps }
+    if (local.followGps && local.lastLocation?.gps) merged.lastLocation = local.lastLocation
     saveLocal(merged)
     setPrefs(merged)
     setCloudSynced(true)
@@ -341,7 +356,7 @@ export function useWeather() {
       void pushCloud(merged, true)
     }, 80)
 
-    if (merged.lastLocation && !parseShareParams()) {
+    if (merged.lastLocation && !parseShareParams() && !local.followGps) {
       const cur = locationRef.current
       const next = merged.lastLocation
       if (!cur || locationKey(cur) !== locationKey(next)) {
@@ -366,6 +381,8 @@ export function useWeather() {
       if (soft || !keepPainted) {
         setLocation(loc)
       }
+
+      if (!soft) viewingOtherRef.current = !loc.gps && Boolean(prefsRef.current.followGps)
 
       // Only persist location change when not a background soft refresh of same place
       const prev = prefsRef.current.lastLocation
@@ -394,7 +411,10 @@ export function useWeather() {
           window.matchMedia('(max-width: 720px)').matches
 
         // Phase 1 — forecast only (fastest paint; biggest mobile win)
-        const w = await fetchWeather(loc.latitude, loc.longitude, { lite: mobile })
+        const w = await fetchWeather(loc.latitude, loc.longitude, {
+          lite: mobile,
+          country: loc.country_code,
+        })
         if (gen !== fetchGen.current) return
         setLocation(loc)
         setWeather(w)
@@ -849,32 +869,67 @@ export function useWeather() {
     void loadForLocation(home)
   }, [loadForLocation, showStatus])
 
-  const requestMyLocation = useCallback(() => {
-    setGeoLoading(true)
-    setError(null)
-    void (async () => {
+  /**
+   * Find the device and show its weather. quiet: no permission prompt, no error banner, and skip
+   * the reload when we haven't really moved (background checks on resume / timer).
+   */
+  const locateAndLoad = useCallback(
+    async (quiet: boolean) => {
+      if (!quiet) {
+        setGeoLoading(true)
+        setError(null)
+      }
       try {
-        const pos = await getCurrentPosition()
+        const pos = await getCurrentPosition({ quiet, lowPower: quiet })
+        const cur = locationRef.current
+        if (quiet && cur?.gps && distanceKm(cur, pos) < 1.5) {
+          // Same spot: just keep the forecast fresh
+          return
+        }
         const labeled = await reverseGeocode(pos.latitude, pos.longitude)
         // Keep device GPS precision — reverse geocode is only for the label
         const loc: LocationResult = {
           ...labeled,
           latitude: pos.latitude,
           longitude: pos.longitude,
+          gps: true,
         }
+        viewingOtherRef.current = false
         await loadForLocation(loc)
       } catch (e) {
+        if (quiet) return
         const msg = e instanceof Error ? e.message : 'Could not get your location'
         setError(
           /permission/i.test(msg)
-            ? 'Location permission denied — search for a city instead'
+            ? 'Location is off for Solara — allow it in Settings, or search for a place'
             : msg,
         )
       } finally {
-        setGeoLoading(false)
+        if (!quiet) setGeoLoading(false)
       }
-    })()
-  }, [loadForLocation])
+    },
+    [loadForLocation],
+  )
+  const locateRef = useRef(locateAndLoad)
+  locateRef.current = locateAndLoad
+
+  /** "Use my location": turn on following and jump to where the device is */
+  const requestMyLocation = useCallback(() => {
+    viewingOtherRef.current = false
+    if (!prefsRef.current.followGps) commitPrefs({ ...prefsRef.current, followGps: true })
+    void locateAndLoad(false)
+  }, [locateAndLoad, commitPrefs])
+
+  const setFollowGps = useCallback(
+    (on: boolean) => {
+      commitPrefs({ ...prefsRef.current, followGps: on })
+      if (on) {
+        viewingOtherRef.current = false
+        void locateAndLoad(false)
+      }
+    },
+    [commitPrefs, locateAndLoad],
+  )
 
   const syncNow = useCallback(async () => {
     if (!user) {
@@ -890,9 +945,24 @@ export function useWeather() {
   useEffect(() => {
     if (initialLoadDone.current) return
     initialLoadDone.current = true
-    const shared = parseShareParams()
+    let shared = parseShareParams()
+    // Our own address-bar pin for the GPS place (web reload) is not a shared link
+    const lastGps = prefs.lastLocation?.gps ? prefs.lastLocation : null
+    if (
+      shared && lastGps &&
+      Math.abs(shared.latitude - lastGps.latitude) < 0.001 &&
+      Math.abs(shared.longitude - lastGps.longitude) < 0.001
+    ) {
+      shared = null
+    }
     if (shared) void loadForLocation(shared)
-    else if (prefs.homeLocation) void loadForLocation(prefs.homeLocation)
+    else if (prefs.followGps) {
+      // Paint the last GPS place right away, then find where we are now
+      if (prefs.lastLocation?.gps) void loadForLocation(prefs.lastLocation)
+      else if (prefs.homeLocation) void loadForLocation(prefs.homeLocation)
+      else if (prefs.lastLocation) void loadForLocation(prefs.lastLocation)
+      void locateAndLoad(!(prefs.lastLocation || prefs.homeLocation) ? false : true)
+    } else if (prefs.homeLocation) void loadForLocation(prefs.homeLocation)
     else if (prefs.lastLocation) void loadForLocation(prefs.lastLocation)
     else requestMyLocation()
 
@@ -920,6 +990,17 @@ export function useWeather() {
     return () => clearInterval(id)
   }, [location])
 
+  // Following GPS while the app is open: re-check position every 5 minutes (low-power fix)
+  useEffect(() => {
+    if (!prefs.followGps) return
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      if (viewingOtherRef.current) return
+      void locateRef.current(true)
+    }, 5 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [prefs.followGps])
+
   // When connectivity returns, refresh the place we were viewing
   useEffect(() => {
     const onOnline = () => {
@@ -941,6 +1022,10 @@ export function useWeather() {
         return
       }
       const away = hiddenAt ? Date.now() - hiddenAt : 0
+      // Following GPS: check where we are when coming back (≥ 1 min away)
+      if (prefsRef.current.followGps && !viewingOtherRef.current && away >= 60_000) {
+        void locateRef.current(true)
+      }
       // Away ≥ 3 minutes → refresh; ignore quick tab switches
       if (away >= 3 * 60 * 1000) {
         const loc = locationRef.current
@@ -969,6 +1054,7 @@ export function useWeather() {
         const { App } = await import('@capacitor/app')
         const handle = await App.addListener('appStateChange', ({ isActive }) => {
           if (!isActive) return
+          if (prefsRef.current.followGps && !viewingOtherRef.current) void locateRef.current(true)
           const loc = locationRef.current
           const w = weatherRef.current
           if (loc && w) {
@@ -1055,6 +1141,8 @@ export function useWeather() {
     goWork,
     loadForLocation,
     requestMyLocation,
+    followGps: Boolean(prefs.followGps),
+    setFollowGps,
     /** @deprecated use requestMyLocation */
     useMyLocation: requestMyLocation,
     syncNow,

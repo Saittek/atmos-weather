@@ -61,7 +61,12 @@ export async function initNativeShell(): Promise<void> {
 }
 
 /** Prefer Capacitor geolocation on device for better permission UX */
-export async function getCurrentPosition(): Promise<{
+export async function getCurrentPosition(opts?: {
+  /** Never show a permission prompt; fail quietly if location isn't already allowed */
+  quiet?: boolean
+  /** Lower-power fix (cell/Wi-Fi) for background checks */
+  lowPower?: boolean
+}): Promise<{
   latitude: number
   longitude: number
 }> {
@@ -70,14 +75,16 @@ export async function getCurrentPosition(): Promise<{
       const { Geolocation } = await import('@capacitor/geolocation')
       const perm = await Geolocation.checkPermissions()
       if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
+        if (opts?.quiet) throw new Error('Location permission not granted')
         const req = await Geolocation.requestPermissions()
         if (req.location !== 'granted' && req.coarseLocation !== 'granted') {
           throw new Error('Location permission denied')
         }
       }
       const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
+        enableHighAccuracy: !opts?.lowPower,
         timeout: 15000,
+        maximumAge: 30_000,
       })
       return {
         latitude: pos.coords.latitude,
@@ -86,6 +93,15 @@ export async function getCurrentPosition(): Promise<{
     } catch (e) {
       if (e instanceof Error) throw e
       throw new Error('Could not get location')
+    }
+  }
+
+  if (opts?.quiet && navigator.permissions?.query) {
+    try {
+      const st = await navigator.permissions.query({ name: 'geolocation' as PermissionName })
+      if (st.state !== 'granted') throw new Error('Location permission not granted')
+    } catch (e) {
+      if (e instanceof Error && /not granted/.test(e.message)) throw e
     }
   }
 
@@ -108,7 +124,7 @@ export async function getCurrentPosition(): Promise<{
               : 'Could not get your location',
           ),
         ),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60_000 },
+      { enableHighAccuracy: !opts?.lowPower, timeout: 12000, maximumAge: 30_000 },
     )
   })
 }
