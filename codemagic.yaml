@@ -112,8 +112,18 @@ workflows:
           set -euo pipefail
           KEY_FILE="$CM_BUILD_DIR/ios_distribution.key.pem"
 
-          echo "Generating Distribution private key..."
-          openssl genrsa -out "$KEY_FILE" 2048
+          # Preferred: a saved key (Codemagic secret CERTIFICATE_PRIVATE_KEY) that matches an
+          # Apple Distribution certificate made once on developer.apple.com. Every build then
+          # reuses that certificate: nothing gets revoked or created.
+          SAVED_KEY=0
+          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            echo "Using saved Distribution private key (CERTIFICATE_PRIVATE_KEY)"
+            printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$KEY_FILE"
+            SAVED_KEY=1
+          else
+            echo "Generating Distribution private key (no CERTIFICATE_PRIVATE_KEY saved)..."
+            openssl genrsa -out "$KEY_FILE" 2048
+          fi
           openssl rsa -in "$KEY_FILE" -check -noout
           echo "Private key OK"
 
@@ -123,10 +133,11 @@ workflows:
           import json, subprocess, sys
 
           def run(cmd):
+              # stdout only: Python deprecation warnings on stderr used to break the JSON parse
               try:
-                  return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
+                  return subprocess.check_output(cmd, stderr=subprocess.PIPE, text=True)
               except subprocess.CalledProcessError as e:
-                  print(e.output or str(e), file=sys.stderr)
+                  print((e.stderr or "") + (e.output or "") or str(e), file=sys.stderr)
                   return None
 
           raw = run(["app-store-connect", "certificates", "list", "--json"])
@@ -140,11 +151,14 @@ workflows:
           try:
               data = json.loads(raw)
           except json.JSONDecodeError:
-              print("Not JSON; trying line parse")
-              # fallback: lines that look like IDs
-              import re
-              ids = re.findall(r"\b([A-Z0-9]{10,})\b", raw)
-              data = [{"id": i} for i in ids]
+              start = raw.find("[") if raw.find("[") != -1 else raw.find("{")
+              try:
+                  data = json.loads(raw[start:]) if start != -1 else None
+              except json.JSONDecodeError:
+                  data = None
+              if data is None:
+                  print("Certificate list was not JSON; not deleting anything", file=sys.stderr)
+                  sys.exit(2)
 
           ids = []
 
@@ -278,23 +292,55 @@ workflows:
               --certificate-key="@file:$KEY_FILE"
           }
 
-          fetch_with_retry() {
-            local BID="$1"
-            set +e
-            OUT=$(fetch_files "$BID" 2>&1)
-            STATUS=$?
-            set -e
-            echo "$OUT"
-            if [ $STATUS -ne 0 ]; then
-              if echo "$OUT" | grep -qiE 'already have|maximum|limit|409|private key|Distribution certificate'; then
-                echo "Certificate slot full or unusable — deleting existing Distribution certs..."
-                delete_distribution_certs || true
-                echo "Retrying fetch-signing-files for $BID ..."
-                fetch_files "$BID"
-              else
-                exit $STATUS
-              fi
+          is_apple_5xx() { echo "$1" | grep -qE 'returned 5[0-9][0-9]'; }
+
+          explain_create_refused() {
+            if echo "$1" | grep -q "parameter 'permissions'"; then
+              echo ""
+              echo "Apple refused to let the API key create a Distribution certificate."
+              echo "Fix: make one Apple Distribution certificate on developer.apple.com from the"
+              echo "saved key's CSR, then add the key to Codemagic as CERTIFICATE_PRIVATE_KEY."
+              echo "See docs/IOS_SIGNING.md"
             fi
+          }
+
+          fetch_with_retry() {
+            local BID="$1" attempt OUT STATUS DEL
+            for attempt in 1 2 3 4; do
+              set +e
+              OUT=$(fetch_files "$BID" 2>&1)
+              STATUS=$?
+              set -e
+              echo "$OUT"
+              [ $STATUS -eq 0 ] && return 0
+
+              if is_apple_5xx "$OUT"; then
+                echo "Apple's API returned a server error (attempt $attempt/4) - waiting, then retrying..."
+                sleep $((attempt * 30))
+                continue
+              fi
+
+              # With a saved key, never revoke certificates: the matching one must be used as-is.
+              if [ "$SAVED_KEY" = "1" ]; then
+                echo "Signing failed with the saved key. Check that the Apple Distribution certificate"
+                echo "made from this key still exists on developer.apple.com (Certificates)."
+                explain_create_refused "$OUT"
+                return $STATUS
+              fi
+
+              if [ "$attempt" = "1" ] && echo "$OUT" | grep -qiE 'already have|maximum|limit'; then
+                echo "Distribution certificate slots full - deleting existing Distribution certs..."
+                set +e
+                DEL=$(delete_distribution_certs 2>&1)
+                set -e
+                echo "$DEL"
+                continue
+              fi
+              explain_create_refused "$OUT"
+              return $STATUS
+            done
+            echo "Apple's API kept failing - try the build again in a little while."
+            return 1
           }
 
           fetch_with_retry "$BUNDLE_ID"
