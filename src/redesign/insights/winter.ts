@@ -13,6 +13,9 @@ export interface Insight {
 
 /** Format a °C value for the user's units */
 export type TempFmt = (c: number) => string
+/** Format a km/h value for the user's units */
+export type SpeedFmt = (kmh: number) => string
+const kmh: SpeedFmt = (v) => `${Math.round(v)} km/h`
 
 /** Environment Canada wind chill (°C, wind km/h) */
 export function windChill(tempC: number, windKmh: number): number {
@@ -146,7 +149,7 @@ function blackIce(hours: Hour[]): Insight | null {
 }
 
 /** Blowing snow / whiteouts: strong wind on cold, snowy ground */
-function blowingSnow(past: Hour[], hours: Hour[]): Insight | null {
+function blowingSnow(past: Hour[], hours: Hour[], spd: SpeedFmt): Insight | null {
   const recentSnow = [...past, ...hours.slice(0, 6)].reduce((a, h) => a + h.snow, 0)
   const hit = hours.find(
     (h) =>
@@ -162,14 +165,14 @@ function blowingSnow(past: Hour[], hours: Hour[]): Insight | null {
     icon: 'blowing',
     tone: whiteout ? 'danger' : 'warn',
     title: whiteout ? `Whiteout risk ${partOfDay(hit.ms)}` : `Blowing snow ${partOfDay(hit.ms)}`,
-    detail: `Gusts to ${Math.round(hit.gust)} km/h from ${hit.label}. ${
+    detail: `Gusts to ${spd(hit.gust)} from ${hit.label}. ${
       whiteout ? 'Visibility on open highways can drop to near zero. Consider waiting it out.' : 'Visibility will drop on open roads and highways.'
     }`,
   }
 }
 
 /** Winter cards for the next ~24 h, most urgent first */
-export function winterInsights(w: WeatherData, fmt: TempFmt, now = Date.now()): Insight[] {
+export function winterInsights(w: WeatherData, fmt: TempFmt, now = Date.now(), spd: SpeedFmt = kmh): Insight[] {
   const hours = hoursAround(w, 30, 0, now)
   if (!hours.length) return []
   const past = hoursAround(w, 0, 24, now).filter((h) => h.ms < now)
@@ -178,7 +181,7 @@ export function winterInsights(w: WeatherData, fmt: TempFmt, now = Date.now()): 
   const list = [
     frostbite(cur, next18),
     blackIce(hours.slice(0, 24)),
-    blowingSnow(past, hours.slice(0, 24)),
+    blowingSnow(past, hours.slice(0, 24), spd),
     plugIn(hours, fmt, now),
     windshieldFrost(hours, now),
   ].filter((x): x is Insight => Boolean(x))
