@@ -99,6 +99,14 @@ type FrameLayer = { src: string; lyr: string; url: string; used: number }
 type RadarBufState = { url: string | null; layers: Map<string, FrameLayer>; seq: number }
 const MAX_FRAME_LAYERS = 20
 
+/** Frames the loop plays: at most 16, evenly spaced, always ending on the latest */
+function loopIndices(n: number): number[] {
+  const want = Math.min(n, 16)
+  return Array.from({ length: want }, (_, k) => Math.round(((n - 1) * k) / Math.max(1, want - 1))).filter(
+    (v, k, a) => a.indexOf(v) === k,
+  )
+}
+
 function newRadarBufs(): RadarBufState {
   return { url: null, layers: new Map(), seq: 0 }
 }
@@ -895,6 +903,21 @@ export function SolaraRadar({
     retainFrames(map, bufRef.current, new Set())
   }, [product, hd])
 
+  // Quietly load the loop in the background while the map is on screen, so Play starts right away
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || playing || !inView || frames.length < 2) return
+    const t = window.setTimeout(() => {
+      if (document.hidden || playingRef.current) return
+      const buf = bufRef.current
+      const urls = loopIndices(frames.length)
+        .map((i) => primaryTileUrl(product, frames[i], rvHost, { hd }))
+        .filter((u): u is string => Boolean(u))
+      for (const u of urls) ensureFrame(map, buf, u, tileSize, radarMaxZ)
+    }, 1800)
+    return () => window.clearTimeout(t)
+  }, [mapReady, playing, inView, frames, product, rvHost, hd, tileSize, radarMaxZ])
+
   // Scrub / first paint — play loop owns swaps while animating
   useEffect(() => {
     const map = mapRef.current
@@ -948,10 +971,7 @@ export function SolaraRadar({
 
     const run = async () => {
       // Loop at most 16 frames, evenly spaced and always ending on the latest
-      const n = frames.length
-      const want = Math.min(n, 16)
-      const idxs = Array.from({ length: want }, (_, k) => Math.round(((n - 1) * k) / Math.max(1, want - 1)))
-        .filter((v, k, a) => a.indexOf(v) === k)
+      const idxs = loopIndices(frames.length)
       const urls = idxs.map((i) => primaryTileUrl(product, frames[i], rvHost, { hd }))
       const buf = bufRef.current
       retainFrames(map, buf, new Set(urls.filter((u): u is string => Boolean(u))))
