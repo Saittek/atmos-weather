@@ -9,6 +9,7 @@ import { getWeatherVideos } from './weather-videos.js'
 import { getTropicalGlobeData } from './tropical.js'
 import { computeIssPasses } from './iss-passes.js'
 import { fetchGoogleWeatherMapped, googleWeatherApiKey } from './google-weather.js'
+import { fetchOpenMeteoBackup } from './open-meteo-backup.js'
 
 
 const TOKEN_DAYS = 30
@@ -885,29 +886,33 @@ export default {
         if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
           return err('lat/lon out of range', 400)
         }
-        if (!googleWeatherApiKey(env)) {
-          return json(
-            { error: 'Google Weather not configured — set GOOGLE_WEATHER_API_KEY' },
-            503,
-          )
-        }
         const lite =
           url.searchParams.get('lite') === '1' ||
           url.searchParams.get('lite') === 'true'
+        let googleError = null
+        if (googleWeatherApiKey(env)) {
+          try {
+            const data = await fetchGoogleWeatherMapped(env, { lat, lon, lite })
+            return json(data, 200, {
+              'Cache-Control': 'public, max-age=90',
+            })
+          } catch (e) {
+            googleError = e
+            console.error('google-weather', e?.message || e)
+          }
+        }
+        // Backup: Open-Meteo (free, no key) in the same shape, so the app and widget keep working
+        // when Google's daily quota runs out or the API is down.
         try {
-          const data = await fetchGoogleWeatherMapped(env, { lat, lon, lite })
+          const data = await fetchOpenMeteoBackup(lat, lon, lite)
           return json(data, 200, {
-            'Cache-Control': 'public, max-age=90',
+            'Cache-Control': 'public, max-age=300',
+            'X-Solara-Forecast': 'open-meteo-backup',
           })
         } catch (e) {
-          const status = e?.unconfigured ? 503 : e?.status >= 400 && e?.status < 600 ? e.status : 502
-          console.error('google-weather', e?.message || e)
-          return json(
-            {
-              error: e?.message || 'Google Weather failed',
-            },
-            status,
-          )
+          console.error('open-meteo-backup', e?.message || e)
+          const status = googleError?.status >= 400 && googleError?.status < 600 ? googleError.status : 502
+          return json({ error: googleError?.message || 'Forecast unavailable' }, status)
         }
       }
 
