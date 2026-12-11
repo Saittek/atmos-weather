@@ -332,7 +332,7 @@ function PlacesSheet({
           <button type="button" className={`sx-row${currentIsHome ? ' is-current' : ''}`} onClick={() => onPick(home)}>
             <Icon.pin />
             <span className="sx-row-main">{formatLocationLabel(home)}</span>
-            {currentIsHome && <span className="sx-badge">Showing</span>}
+            {currentIsHome && <span className="sx-tag">Showing</span>}
           </button>
         </>
       )}
@@ -347,7 +347,7 @@ function PlacesSheet({
               <button type="button" className="sx-row" onClick={() => onPick(f)}>
                 <Icon.pin />
                 <span className="sx-row-main">{formatLocationLabel(f)}</span>
-                {showing && <span className="sx-badge">Showing</span>}
+                {showing && <span className="sx-tag">Showing</span>}
               </button>
               <button type="button" className="sx-round" aria-label={`Remove ${f.name} from saved places`} onClick={() => onToggle(f)}>
                 <Icon.star filled />

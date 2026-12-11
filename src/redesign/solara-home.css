@@ -89,7 +89,7 @@
 .sx-place-row .sx-row { flex: 1; min-width: 0; }
 .sx-row-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-row.is-current, .sx-place-row.is-current .sx-row { background: rgba(255, 255, 255, 0.08); }
-.sx-badge { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(125, 211, 252, 0.2); color: #bfe8ff; flex-shrink: 0; }
+.sx-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(125, 211, 252, 0.2); color: #bfe8ff; flex-shrink: 0; }
 .sx-row-add { margin-top: 6px; color: rgba(255, 255, 255, 0.85); }
 .sx-place { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 .sx-updated { font-size: 13px; color: var(--sx-muted); padding: 2px 0; min-height: 24px; text-align: left; }
@@ -148,16 +148,65 @@ p.sx-label { margin: 16px 4px 6px; }
 .sx-ptr { position: fixed; top: 0; left: 50%; z-index: 30; padding: 8px 14px; border-radius: 999px; font-size: 13px; background: rgba(6, 12, 30, 0.6); }
 
 /* ---------- Tab bar ---------- */
+/* Liquid Glass: a clear floating capsule that bends the sky behind it */
 .sx-tabs {
   position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  width: min(560px, calc(100% - 24px)); height: 62px; border-radius: 31px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center;
-  background: rgba(6, 12, 30, 0.5); border: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  width: min(560px, calc(100% - 24px)); height: 64px; border-radius: 32px; padding: 5px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 2px;
+  isolation: isolate; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.09) 100%),
+    rgba(14, 22, 44, 0.26);
+  -webkit-backdrop-filter: blur(16px) saturate(190%) brightness(1.06) contrast(1.05);
+  backdrop-filter: blur(16px) saturate(190%) brightness(1.06) contrast(1.05);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 22px rgba(255, 255, 255, 0.07),
+    0 12px 34px rgba(0, 0, 0, 0.28),
+    0 2px 6px rgba(0, 0, 0, 0.12);
 }
-.sx-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: rgba(255, 255, 255, 0.75); min-height: 52px; justify-content: center; }
-.sx-tab.is-on { color: #fff; font-weight: 600; }
+/* Rim light: brighter along the top-left edge, fading round the sides */
+.sx-tabs::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: -1; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+/* Specular glare across the top of the glass */
+.sx-tabs::after {
+  content: ''; position: absolute; left: 6%; right: 6%; top: 0; height: 46%; z-index: -1; pointer-events: none;
+  border-radius: 32px 32px 50% 50% / 32px 32px 18px 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sx-tabs { background: rgba(14, 22, 44, 0.82); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sx-tabs { background: rgba(14, 22, 44, 0.9); }
+}
+.sx-tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.82); border-radius: 27px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), background-color 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sx-tab svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.25)); }
+.sx-tab:active { transform: scale(0.92); }
+/* Selected tab: a smaller glass lens floating inside the bar */
+.sx-tab.is-on {
+  color: #fff; font-weight: 650;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.7),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.15),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.3),
+    0 4px 12px rgba(0, 0, 0, 0.16);
+}
+.sx-tab.is-on svg { color: #a9ddff; filter: drop-shadow(0 0 6px rgba(140, 210, 255, 0.55)); }
 .sx-tab-ico { position: relative; display: inline-flex; }
 .sx-brand { display: none; }
 .sx-badge { position: absolute; top: -4px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ff7a45; color: #1b0d05; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
@@ -236,13 +285,13 @@ p.sx-label { margin: 16px 4px 6px; }
 
   /* Navigation moves to the top centre instead of a phone-style bottom bar */
   .sx-tabs {
-    top: 24px; bottom: auto; width: auto; height: 52px; padding: 0 6px; border-radius: 26px;
+    top: 24px; bottom: auto; width: auto; height: 54px; padding: 5px; border-radius: 27px;
     grid-template-columns: repeat(4, auto); gap: 2px;
   }
-  .sx-tab { flex-direction: row; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; }
+  .sx-tabs::after { border-radius: 27px 27px 50% 50% / 27px 27px 14px 14px; }
+  .sx-tab { flex-direction: row; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 22px; font-size: 14px; }
   .sx-tabs { grid-template-columns: auto repeat(4, auto); }
   .sx-brand { display: inline-flex; align-items: center; padding: 0 14px 0 4px; margin-right: 4px; border-right: 1px solid rgba(255, 255, 255, 0.14); min-height: 40px; }
-  .sx-tab.is-on { background: rgba(255, 255, 255, 0.16); }
   .sx-tab svg { width: 18px; height: 18px; }
 
   /* Sheets become centred dialogs */
