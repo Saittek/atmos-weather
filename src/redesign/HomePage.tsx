@@ -23,21 +23,13 @@ import { TabBar } from './TabBar'
 import { DayDetail } from './DayDetail'
 import { markAppReady } from './appReady'
 import { SolaraMark } from './SolaraLogo'
-import { DesktopHome, HourList } from './DesktopHome'
+import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
 import './solara-home.css'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 const compass = (deg: number) => COMPASS[Math.round(((deg % 360) + 360) / 45) % 8]
-
-function aqiLabel(aqi: number) {
-  if (aqi <= 50) return 'Good'
-  if (aqi <= 100) return 'Moderate'
-  if (aqi <= 150) return 'Sensitive'
-  if (aqi <= 200) return 'Unhealthy'
-  return 'Very poor'
-}
 
 function minutesAgo(ts: number | null) {
   if (!ts) return null
@@ -616,26 +608,11 @@ export function HomePage() {
               <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
             </section>
 
-            <section className="sx-tiles sx-mob" aria-label="Details">
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">Wind</span>
-                <span className="sx-tile-v">{view.wind}</span>
-                <span className="sx-tile-s">
-                  {view.windDir}
-                  {view.gust > 0 ? ` · gusts ${formatSpeed(view.gust, units).split(' ')[0]}` : ''}
-                </span>
+            {weather && (
+              <div className="sx-mob sx-conds-wrap">
+                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
               </div>
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">Air quality</span>
-                <span className="sx-tile-v">{view.aqi != null ? aqiLabel(view.aqi) : '—'}</span>
-                <span className="sx-tile-s">{view.aqi != null ? `AQI ${Math.round(view.aqi)}` : 'No data'}</span>
-              </div>
-              <div className="sx-tile sx-glass">
-                <span className="sx-tile-k">{view.sun?.label ?? 'Sun'}</span>
-                <span className="sx-tile-v">{view.sun?.time.replace(/\s?[AP]M$/i, '') ?? '—'}</span>
-                <span className="sx-tile-s">{view.sun?.time.match(/[AP]M$/i)?.[0] ?? ' '}</span>
-              </div>
-            </section>
+            )}
 
 
             {/* Wide screens: the full forecast sits beside everything else */}
