@@ -71,12 +71,8 @@ export interface SolaraRadarProps {
 type SpeedKey = 'slow' | 'normal' | 'fast'
 type BasemapId = 'dark' | 'street' | 'sat'
 
-const HOLD_MS: Record<SpeedKey, number> = { slow: 640, normal: 480, fast: 300 }
-const FADE_MS: Record<SpeedKey, number> = { slow: 420, normal: 340, fast: 220 }
-
-function easeInOut(t: number) {
-  return t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2
-}
+const HOLD_MS: Record<SpeedKey, number> = { slow: 750, normal: 520, fast: 320 }
+const FADE_MS: Record<SpeedKey, number> = { slow: 450, normal: 300, fast: 180 }
 
 function sleep(ms: number, cancelled: () => boolean) {
   return new Promise<void>((resolve) => {
@@ -95,12 +91,17 @@ function sleep(ms: number, cancelled: () => boolean) {
   })
 }
 
-const RADAR_BUFS = [
-  { src: 'solara-radar-src-0', lyr: 'solara-radar-lyr-0' },
-  { src: 'solara-radar-src-1', lyr: 'solara-radar-lyr-1' },
-] as const
+/**
+ * Frame stack: every radar frame gets its own raster source + layer, kept hidden (opacity 0)
+ * once loaded, so playing the loop only flips opacity — no re-downloading between frames.
+ */
+type FrameLayer = { src: string; lyr: string; url: string; used: number }
+type RadarBufState = { url: string | null; layers: Map<string, FrameLayer>; seq: number }
+const MAX_FRAME_LAYERS = 20
 
-type RadarBufState = { active: 0 | 1; url: string | null }
+function newRadarBufs(): RadarBufState {
+  return { url: null, layers: new Map(), seq: 0 }
+}
 
 type MapLibreNS = {
   Map: typeof maplibregl.Map
@@ -237,20 +238,21 @@ function radarBeforeId(map: MapLibreMap): string | undefined {
   return undefined
 }
 
-function dropRadarBuf(map: MapLibreMap, i: 0 | 1) {
-  const { src, lyr } = RADAR_BUFS[i]
+function dropFrame(map: MapLibreMap, state: RadarBufState, url: string) {
+  const f = state.layers.get(url)
+  if (!f) return
   try {
-    if (map.getLayer(lyr)) map.removeLayer(lyr)
-    if (map.getSource(src)) map.removeSource(src)
+    if (map.getLayer(f.lyr)) map.removeLayer(f.lyr)
+    if (map.getSource(f.src)) map.removeSource(f.src)
   } catch {
     /* ignore */
   }
+  state.layers.delete(url)
+  if (state.url === url) state.url = null
 }
 
 function resetRadarBufs(map: MapLibreMap, state: RadarBufState) {
-  dropRadarBuf(map, 0)
-  dropRadarBuf(map, 1)
-  state.active = 0
+  for (const url of [...state.layers.keys()]) dropFrame(map, state, url)
   state.url = null
 }
 
@@ -282,76 +284,75 @@ function waitForSource(map: MapLibreMap, sourceId: string, ms = 900): Promise<vo
   })
 }
 
-function addRadarBuf(
-  map: MapLibreMap,
-  i: 0 | 1,
-  tileUrl: string,
-  tileSize: number,
-  opacity: number,
-  maxzoom: number,
-) {
-  const { src, lyr } = RADAR_BUFS[i]
-  dropRadarBuf(map, i)
-  map.addSource(src, {
-    type: 'raster',
-    tiles: [tileUrl],
-    tileSize,
-    maxzoom,
-    attribution: 'Radar',
-  })
-  map.addLayer(
-    {
-      id: lyr,
-      type: 'raster',
-      source: src,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      paint: {
-        'raster-opacity': opacity,
-        'raster-fade-duration': 0,
-        'raster-resampling': 'linear',
-        'raster-opacity-transition': { duration: 0, delay: 0 },
-      } as any,
-    },
-    radarBeforeId(map),
-  )
-}
-
-function setBufOpacity(map: MapLibreMap, i: 0 | 1, opacity: number) {
-  const { lyr } = RADAR_BUFS[i]
-  if (map.getLayer(lyr)) map.setPaintProperty(lyr, 'raster-opacity', opacity)
-}
-
-function crossfadeBufs(
-  map: MapLibreMap,
-  from: 0 | 1,
-  to: 0 | 1,
-  opacity: number,
-  fadeMs: number,
-  stale: () => boolean,
-) {
-  if (fadeMs <= 0 || from === to) {
-    setBufOpacity(map, to, opacity)
-    if (from !== to) setBufOpacity(map, from, 0)
-    return Promise.resolve()
+function frameLoaded(map: MapLibreMap, state: RadarBufState, url: string): boolean {
+  const f = state.layers.get(url)
+  if (!f) return false
+  try {
+    return map.isSourceLoaded(f.src)
+  } catch {
+    return false
   }
-  const t0 = performance.now()
-  return new Promise<void>((resolve) => {
-    const step = (now: number) => {
-      if (stale()) {
-        resolve()
-        return
-      }
-      const t = Math.min(1, (now - t0) / fadeMs)
-      const e = easeInOut(t)
-      setBufOpacity(map, to, e * opacity)
-      setBufOpacity(map, from, (1 - e) * opacity)
-      if (t < 1) window.requestAnimationFrame(step)
-      else resolve()
-    }
-    window.requestAnimationFrame(step)
-  })
 }
 
+/** Add a hidden layer for a frame (or reuse it), oldest unused frames dropped past the cap */
+function ensureFrame(map: MapLibreMap, state: RadarBufState, url: string, tileSize: number, maxzoom: number): FrameLayer | null {
+  const have = state.layers.get(url)
+  if (have && map.getLayer(have.lyr)) {
+    have.used = performance.now()
+    return have
+  }
+  if (have) state.layers.delete(url)
+  if (state.layers.size >= MAX_FRAME_LAYERS) {
+    const victims = [...state.layers.values()].filter((f) => f.url !== state.url).sort((a, b) => a.used - b.used)
+    for (const v of victims.slice(0, state.layers.size - MAX_FRAME_LAYERS + 1)) dropFrame(map, state, v.url)
+  }
+  const n = ++state.seq
+  const f: FrameLayer = { src: `solara-radar-src-${n}`, lyr: `solara-radar-lyr-${n}`, url, used: performance.now() }
+  try {
+    map.addSource(f.src, { type: 'raster', tiles: [url], tileSize, maxzoom, attribution: 'Radar' })
+    map.addLayer(
+      {
+        id: f.lyr,
+        type: 'raster',
+        source: f.src,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        paint: {
+          'raster-opacity': 0,
+          'raster-fade-duration': 0,
+          'raster-resampling': 'linear',
+          'raster-opacity-transition': { duration: 0, delay: 0 },
+        } as any,
+      },
+      radarBeforeId(map),
+    )
+  } catch (e) {
+    console.warn('[radar] add frame', e)
+    return null
+  }
+  state.layers.set(url, f)
+  return f
+}
+
+/** Keep only these frames (plus the one on screen) */
+function retainFrames(map: MapLibreMap, state: RadarBufState, keep: Set<string>) {
+  for (const url of [...state.layers.keys()]) if (!keep.has(url) && url !== state.url) dropFrame(map, state, url)
+}
+
+function setLayerOpacity(map: MapLibreMap, lyr: string, opacity: number, fadeMs: number) {
+  if (!map.getLayer(lyr)) return
+  map.setPaintProperty(lyr, 'raster-opacity-transition', { duration: Math.max(0, fadeMs), delay: 0 })
+  map.setPaintProperty(lyr, 'raster-opacity', opacity)
+}
+
+function setBufOpacity(map: MapLibreMap, state: RadarBufState, opacity: number) {
+  const f = state.url ? state.layers.get(state.url) : null
+  if (f) setLayerOpacity(map, f.lyr, opacity, 0)
+}
+
+/**
+ * Show one frame: make sure its layer exists, wait (briefly) for its tiles, then let MapLibre
+ * crossfade it in on the GPU while the previous frame fades out.
+ */
 async function showRadarFrame(
   map: MapLibreMap,
   state: RadarBufState,
@@ -361,111 +362,30 @@ async function showRadarFrame(
   maxzoom: number,
   fadeMs: number,
   stale: () => boolean,
+  waitMs = 900,
 ) {
   if (!tileUrl) {
     resetRadarBufs(map, state)
     return
   }
-  if (state.url === tileUrl) {
-    setBufOpacity(map, state.active, opacity)
+  if (state.url === tileUrl && state.layers.get(tileUrl) && map.getLayer(state.layers.get(tileUrl)!.lyr)) {
+    setBufOpacity(map, state, opacity)
     return
   }
-
-  const incoming: 0 | 1 = state.url == null ? state.active : ((1 - state.active) as 0 | 1)
-  try {
-    addRadarBuf(map, incoming, tileUrl, tileSize, incoming === state.active ? opacity : 0, maxzoom)
-  } catch (e) {
-    console.warn('[radar] add frame', e)
-    return
+  const f = ensureFrame(map, state, tileUrl, tileSize, maxzoom)
+  if (!f) return
+  await waitForSource(map, f.src, waitMs)
+  if (stale() || !map.getLayer(f.lyr)) return
+  const prev = state.url ? state.layers.get(state.url) : null
+  const first = !prev
+  setLayerOpacity(map, f.lyr, opacity, first ? 0 : fadeMs)
+  if (prev && prev.lyr !== f.lyr) setLayerOpacity(map, prev.lyr, 0, fadeMs)
+  // Anything else still visible (after quick scrubs) goes straight to hidden
+  for (const other of state.layers.values()) {
+    if (other !== f && other !== prev) setLayerOpacity(map, other.lyr, 0, 0)
   }
-  await waitForSource(map, RADAR_BUFS[incoming].src)
-  if (stale() || !map.getLayer(RADAR_BUFS[incoming].lyr)) return
-
-  if (incoming === state.active) {
-    setBufOpacity(map, incoming, opacity)
-  } else {
-    await crossfadeBufs(map, state.active, incoming, opacity, fadeMs, stale)
-    if (stale()) return
-  }
-  state.active = incoming
   state.url = tileUrl
-}
-
-const prefetchSeen = new Set<string>()
-
-function lngLatToTile(lon: number, lat: number, z: number) {
-  const n = 2 ** z
-  const x = Math.floor(((lon + 180) / 360) * n)
-  const latRad = (lat * Math.PI) / 180
-  const y = Math.floor(
-    ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n,
-  )
-  return { x, y }
-}
-
-function prefetchTemplate(map: MapLibreMap, template: string, maxZ = 7): string[] {
-  const urls: string[] = []
-  if (!template.includes('{z}') || !template.includes('{x}')) return urls
-  let z = 1
-  let west = -180
-  let east = 180
-  let north = 85
-  let south = -85
-  try {
-    z = Math.min(maxZ, Math.max(1, Math.round(map.getZoom())))
-    const b = map.getBounds()
-    west = b.getWest()
-    east = b.getEast()
-    north = b.getNorth()
-    south = b.getSouth()
-  } catch {
-    return urls
-  }
-  const nw = lngLatToTile(west, north, z)
-  const se = lngLatToTile(east, south, z)
-  const x0 = Math.min(nw.x, se.x) - 1
-  const x1 = Math.max(nw.x, se.x) + 1
-  const y0 = Math.min(nw.y, se.y) - 1
-  const y1 = Math.max(nw.y, se.y) + 1
-  for (let x = x0; x <= x1; x++) {
-    for (let y = y0; y <= y1; y++) {
-      const url = template
-        .replaceAll('{z}', String(z))
-        .replaceAll('{x}', String(x))
-        .replaceAll('{y}', String(y))
-      if (prefetchSeen.has(url)) continue
-      if (prefetchSeen.size > 800) prefetchSeen.clear()
-      prefetchSeen.add(url)
-      urls.push(url)
-    }
-  }
-  return urls
-}
-
-function warmImages(urls: string[], timeoutMs = 2200): Promise<void> {
-  if (!urls.length) return Promise.resolve()
-  return new Promise((resolve) => {
-    let left = urls.length
-    let settled = false
-    const finish = () => {
-      if (settled) return
-      settled = true
-      window.clearTimeout(timer)
-      resolve()
-    }
-    const timer = window.setTimeout(finish, timeoutMs)
-    const done = () => {
-      left -= 1
-      if (left <= 0) finish()
-    }
-    for (const url of urls) {
-      const img = new Image()
-      img.decoding = 'async'
-      img.onload = done
-      img.onerror = done
-      img.src = url
-    }
-  })
+  if (!first && fadeMs > 0) await sleep(fadeMs, stale)
 }
 
 function upsertPlacePin(
@@ -600,7 +520,7 @@ export function SolaraRadar({
   const wantPlay = useRef(peek)
   const tileUrlRef = useRef<string | null>(null)
   const opacityRef = useRef(0.84)
-  const bufRef = useRef<RadarBufState>({ active: 0, url: null })
+  const bufRef = useRef<RadarBufState>(newRadarBufs())
   const applyBusyRef = useRef(false)
   const frameIdxRef = useRef(0)
   const playingRef = useRef(false)
@@ -640,6 +560,7 @@ export function SolaraRadar({
   const [showVel, setShowVel] = useState(false)
   const [showTracks, setShowTracks] = useState(chaserOverlays || severeMode)
   const [warming, setWarming] = useState(false)
+  const [loadProgress, setLoadProgress] = useState<{ ready: number; total: number } | null>(null)
 
   const meta = getSourceMeta(product)
   const frame = frames[frameIdx] ?? null
@@ -732,7 +653,7 @@ export function SolaraRadar({
         setMapReady(true)
         bumpSize(map)
         markerRef.current = upsertPlacePin(map, ML, markerRef.current, lon, lat, placeName)
-        bufRef.current = { active: 0, url: null }
+        bufRef.current = newRadarBufs()
         void showRadarFrame(
           map,
           bufRef.current,
@@ -877,7 +798,7 @@ export function SolaraRadar({
       mapReadyRef.current = true
       setMapReady(true)
       map.resize()
-      bufRef.current = { active: 0, url: null }
+      bufRef.current = newRadarBufs()
       applyBusyRef.current = false
       if (mlRef.current) {
         markerRef.current = upsertPlacePin(
@@ -967,6 +888,13 @@ export function SolaraRadar({
     return () => window.clearInterval(id)
   }, [reload, playing, lite, inView])
 
+  // New source / HD: drop the old source's hidden frames so they stop loading tiles
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReadyRef.current) return
+    retainFrames(map, bufRef.current, new Set())
+  }, [product, hd])
+
   // Scrub / first paint — play loop owns swaps while animating
   useEffect(() => {
     const map = mapRef.current
@@ -1019,45 +947,45 @@ export function SolaraRadar({
     const stale = () => cancelled || !playingRef.current
 
     const run = async () => {
+      // Loop at most 16 frames, evenly spaced and always ending on the latest
+      const n = frames.length
+      const want = Math.min(n, 16)
+      const idxs = Array.from({ length: want }, (_, k) => Math.round(((n - 1) * k) / Math.max(1, want - 1)))
+        .filter((v, k, a) => a.indexOf(v) === k)
+      const urls = idxs.map((i) => primaryTileUrl(product, frames[i], rvHost, { hd }))
+      const buf = bufRef.current
+      retainFrames(map, buf, new Set(urls.filter((u): u is string => Boolean(u))))
+      for (const u of urls) if (u) ensureFrame(map, buf, u, tileSize, radarMaxZ)
+
+      // Let every frame load before the first pass so playback never shows half-drawn tiles
       setWarming(true)
-      const warm: string[] = []
-      for (const f of frames) {
-        const u = primaryTileUrl(product, f, rvHost, { hd })
-        if (u) warm.push(...prefetchTemplate(map, u, radarMaxZ))
-      }
-      await warmImages(warm.slice(0, 48), 2400)
-      if (stale()) {
-        setWarming(false)
-        return
+      const t0 = performance.now()
+      while (!stale()) {
+        const ready = urls.filter((u) => u && frameLoaded(map, buf, u)).length
+        setLoadProgress({ ready, total: urls.length })
+        const waited = performance.now() - t0
+        if (ready >= urls.length || (waited > 6000 && ready >= Math.ceil(urls.length / 2)) || waited > 12000) break
+        await sleep(150, stale)
       }
       setWarming(false)
+      if (stale()) return
 
+      // Start from the frame on screen (or the oldest)
+      let k = Math.max(0, idxs.findIndex((i) => i >= frameIdxRef.current))
+      if (idxs[k] === frameIdxRef.current && k === idxs.length - 1) k = -1
       while (!stale()) {
-        const list = frames
-        if (list.length < 2) return
-        const next = (frameIdxRef.current + 1) % list.length
-        const url = primaryTileUrl(product, list[next], rvHost, { hd })
-        const after = (next + 1) % list.length
-        const peek = primaryTileUrl(product, list[after], rvHost, { hd })
-        if (peek) prefetchTemplate(map, peek, radarMaxZ)
-
+        k = (k + 1) % idxs.length
+        const url = urls[k]
         const fade = FADE_MS[speed]
-        const hold = HOLD_MS[speed]
-        const t0 = performance.now()
-        await showRadarFrame(
-          map,
-          bufRef.current,
-          url,
-          opacityRef.current,
-          tileSize,
-          radarMaxZ,
-          fade,
-          stale,
-        )
+        const isLatest = k === idxs.length - 1
+        // Pause a beat on "now" so the loop reads clearly
+        const hold = isLatest ? HOLD_MS[speed] * 3 : HOLD_MS[speed]
+        const t1 = performance.now()
+        await showRadarFrame(map, buf, url, opacityRef.current, tileSize, radarMaxZ, fade, stale, 2500)
         if (stale()) return
-        frameIdxRef.current = next
-        setFrameIdx(next)
-        const used = performance.now() - t0
+        frameIdxRef.current = idxs[k]
+        setFrameIdx(idxs[k])
+        const used = performance.now() - t1
         await sleep(Math.max(40, hold - used), stale)
       }
     }
@@ -1309,7 +1237,10 @@ export function SolaraRadar({
         {warming && playing && (
           <div className="sr-status" role="status">
             <div className="spinner" />
-            <span>{te('radar.warming')}</span>
+            <span>
+              {te('radar.warming')}
+              {loadProgress && loadProgress.total > 1 ? ` ${loadProgress.ready}/${loadProgress.total}` : ''}
+            </span>
           </div>
         )}
         {(loading || !mapReady) && !error && !mapError && !warming && (
