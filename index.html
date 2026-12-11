@@ -39,6 +39,14 @@
         font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
       }
     </style>
+    <style>
+      .pre-shell { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; color: #e8eef7; background: transparent; font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .pre-shell h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 1rem; }
+      .pre-shell h2 { font-size: 1.15rem; margin: 1.6rem 0 0.4rem; }
+      .pre-shell a { color: #7cc4ff; }
+      .pre-shell li { margin: 0.25rem 0; }
+      body:has(.pre-shell) { background: #0b1220; }
+    </style>
     <!-- Desktop-only web fonts (skipped when .system-fonts is set on <html>) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" media="(min-width: 721px)" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin media="(min-width: 721px)" />
@@ -56,7 +64,33 @@
     </noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Readable before the app loads (and by search engines). React replaces this on start. -->
+      <main class="pre-shell">
+        <h1>Solara — live weather radar, Environment Canada forecasts and severe alerts</h1>
+        <p>Solara is a free weather app for Canada and the United States, made by an independent developer in Saskatchewan. It shows the sky as it is right now, a smooth live radar loop, and official severe weather warnings, without the clutter.</p>
+        <h2>What you get</h2>
+        <ul>
+          <li><strong>Forecasts built for Canada</strong> — Canadian locations use Environment and Climate Change Canada’s GEM model, with hourly and 10-day forecasts.</li>
+          <li><strong>Live radar</strong> — Environment Canada, NEXRAD and global radar with storm tracks, storm reports, warnings, fire hotspots and Doppler velocity.</li>
+          <li><strong>Severe weather alerts</strong> — official Environment Canada and National Weather Service warnings, with push notifications.</li>
+          <li><strong>Wind chill and winter driving</strong> — frostbite risk, blowing snow and whiteout outlooks for Prairie winters.</li>
+          <li><strong>Storm chaser</strong> — severe thunderstorm and tornado outlooks, hail and wind risk.</li>
+          <li><strong>Stargaze and aurora</strong> — northern lights chances from NOAA’s Kp forecast, cloud cover and darkness.</li>
+          <li><strong>3D Earth</strong> — clouds, rain and hurricane tracks on a spinning globe.</li>
+        </ul>
+        <h2>Weather guides</h2>
+        <ul>
+          <li><a href="/guides/reading-weather-radar">How to read weather radar</a></li>
+          <li><a href="/guides/wind-chill-and-extreme-cold">Wind chill and extreme cold</a></li>
+          <li><a href="/guides/storm-safety">Severe storm safety</a></li>
+          <li><a href="/guides/aurora-forecast">Reading an aurora forecast</a></li>
+          <li><a href="/guides/where-forecasts-come-from">Where Solara’s weather data comes from</a></li>
+        </ul>
+        <p><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy</a></p>
+        <noscript><p>Solara needs JavaScript to show live weather. The guides above work without it.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

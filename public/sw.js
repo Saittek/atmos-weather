@@ -1,5 +1,5 @@
 /* Solara PWA — network-first HTML, cache hashed assets only + Web Push */
-const CACHE = 'solara-v10'
+const CACHE = 'solara-v11'
 
 self.addEventListener('install', (event) => {
   // Activate immediately so mobile clients leave broken old caches
@@ -110,10 +110,11 @@ self.addEventListener('fetch', (event) => {
     accept.includes('text/html')
 
   if (isHtmlNav && url.origin === self.location.origin) {
+    if (isStaticPage(url.pathname)) return // guides, about, privacy… plain network, never the app shell
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && !isStaticPage(url.pathname)) {
             const copy = res.clone()
             caches.open(CACHE).then((c) => c.put('/index.html', copy)).catch(() => {})
           }
@@ -176,3 +177,12 @@ self.addEventListener('fetch', (event) => {
     }),
   )
 })
+
+// Standalone HTML pages (guides, about, privacy…) — not the React app shell
+function isStaticPage(pathname) {
+  return (
+    pathname.endsWith('.html') ||
+    /^\/(guides|about|contact|support|privacy|live-radar|hurricane-tracker)(\/|$)/.test(pathname) ||
+    /\.(txt|xml)$/.test(pathname)
+  )
+}

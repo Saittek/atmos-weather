@@ -134,3 +134,8 @@
 .sx-row.is-static { cursor: default; }
 .sx-row-sub { display: block; font-size: 13px; color: var(--sx-muted); margin-top: 1px; }
 .sx-row-main strong { font-weight: 650; }
+
+/* Footer links on Explore (guides, about, privacy) — plain pages, full reload */
+.sx-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 22px 0 8px; font-size: 14px; }
+.sx-legal a { color: var(--sx-muted, rgba(255, 255, 255, 0.7)); text-decoration: none; }
+.sx-legal a:hover { color: #fff; text-decoration: underline; }
