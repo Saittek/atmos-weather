@@ -661,17 +661,41 @@ export function GlobalRadarGlobe({
     const cLng = center.lng
     const cLat = center.lat
     const centerPt = map.project([cLng, cLat])
-    let Rcss = 0
-    for (let b = 0; b < 360; b += 30) {
-      const [lon, lat] = destinationPoint(cLng, cLat, 89.2, b)
-      if (frontCosC(lon, lat, cLng, cLat) <= -0.05) continue
+    // The camera sees the globe in perspective, so its visible edge (the silhouette) is closer
+    // than 90° from the centre, and points beyond it project back *inside* the disk. Walk out
+    // along several bearings and keep the angle where the projected distance peaks: that is the edge.
+    const edge: { x: number; y: number }[] = []
+    const distAt = (b: number, deg: number) => {
+      const [lon, lat] = destinationPoint(cLng, cLat, deg, b)
       const p = map.project([lon, lat])
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
-      const d = Math.hypot(p.x - centerPt.x, p.y - centerPt.y)
-      if (d > Rcss && d < Math.hypot(cssW, cssH) * 1.15) Rcss = d
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null
+      return { p, d: Math.hypot(p.x - centerPt.x, p.y - centerPt.y) }
     }
-    if (Rcss < 12) Rcss = Math.min(cssW, cssH) * 0.42
-    return { cx: centerPt.x, cy: centerPt.y, R: Rcss * 1.02, cLng, cLat, cssW, cssH }
+    for (let b = 0; b < 360; b += 45) {
+      let best: { p: { x: number; y: number }; d: number; deg: number } | null = null
+      for (let deg = 4; deg <= 90; deg += 2) {
+        const r = distAt(b, deg)
+        if (r && (!best || r.d > best.d)) best = { ...r, deg }
+      }
+      if (!best) continue
+      // refine around the coarse peak
+      for (let deg = best.deg - 2; deg <= best.deg + 2; deg += 0.25) {
+        if (deg <= 0 || deg > 90) continue
+        const r = distAt(b, deg)
+        if (r && r.d > best.d) best = { ...r, deg }
+      }
+      edge.push(best.p)
+    }
+    let cx = centerPt.x
+    let cy = centerPt.y
+    let Rcss = 0
+    if (edge.length >= 4) {
+      cx = edge.reduce((a, p) => a + p.x, 0) / edge.length
+      cy = edge.reduce((a, p) => a + p.y, 0) / edge.length
+      Rcss = Math.max(...edge.map((p) => Math.hypot(p.x - cx, p.y - cy)))
+    }
+    if (!(Rcss > 12)) Rcss = Math.min(cssW, cssH) * 0.42
+    return { cx, cy, R: Rcss * 1.01, cLng, cLat, cssW, cssH }
   }, [])
 
   /**
@@ -732,8 +756,11 @@ export function GlobalRadarGlobe({
         const disk = earthDiskPx(map)
         ctx.save()
         ctx.globalCompositeOperation = 'destination-out'
+        // Must be fully opaque: destination-out only erases as much as the fill's alpha, and the
+        // last fill colour used was a semi-transparent star, which left stars showing on the Earth
+        ctx.fillStyle = '#000'
         ctx.beginPath()
-        ctx.arc(disk.cx, disk.cy, disk.R * 0.99, 0, Math.PI * 2)
+        ctx.arc(disk.cx, disk.cy, disk.R, 0, Math.PI * 2)
         ctx.fill()
         ctx.restore()
       } catch {
