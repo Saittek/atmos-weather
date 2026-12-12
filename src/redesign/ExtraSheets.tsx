@@ -180,9 +180,16 @@ export function ExtrasBody({ scene, native }: { scene: SceneKey; native: boolean
       <Toggle label="What to wear, 7 AM" help="One line each morning: the temperature and what to put on" on={x.morningNote} onChange={(v) => void toggleNotify('morningNote', v)} />
       <Toggle label="Plug-in reminder" help="8 PM heads-up when it'll drop to −15° or colder overnight" on={x.plugAlerts} onChange={(v) => void toggleNotify('plugAlerts', v)} />
       <Toggle label="Northern lights" help="When there's a good chance and the sky is clear" on={x.auroraAlerts} onChange={(v) => void toggleNotify('auroraAlerts', v)} />
+      <Toggle label="Golden hour" help="20 minutes before golden hour, when the sky looks clear" on={x.goldenHour} onChange={(v) => void toggleNotify('goldenHour', v)} />
       {native && <Toggle label="Snow & rain countdown" help="Lock Screen and Dynamic Island countdown when it's about to start" on={x.liveActivity} onChange={(v) => set({ liveActivity: v })} />}
 
       <p className="sx-label">Feel</p>
+      <Toggle
+        label="Sky effects"
+        help="Frost and raindrops on the screen, heat shimmer, the horizon, northern lights and New Year's fireworks"
+        on={x.skyEffects}
+        onChange={(v) => set({ skyEffects: v })}
+      />
       <Toggle
         label="Sky sounds"
         help="Soft rain, wind and thunder that match the sky"

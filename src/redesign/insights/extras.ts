@@ -16,6 +16,10 @@ export interface Extras {
   thunderHaptics: boolean
   /** Lock Screen countdown when rain or snow is about to start */
   liveActivity: boolean
+  /** Frost, raindrops on the glass, heat shimmer, the horizon, northern lights and fireworks */
+  skyEffects: boolean
+  /** Heads-up 20 minutes before golden hour when the sky looks clear */
+  goldenHour: boolean
 }
 
 const KEY = 'solara-extras-v1'
@@ -27,6 +31,8 @@ const DEFAULTS: Extras = {
   sounds: false,
   thunderHaptics: true,
   liveActivity: true,
+  skyEffects: true,
+  goldenHour: false,
 }
 
 export function readExtras(): Extras {

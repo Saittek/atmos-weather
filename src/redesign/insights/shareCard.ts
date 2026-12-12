@@ -9,6 +9,8 @@ export interface ShareInfo {
   label: string
   hiLo: string
   line?: string
+  /** A highlighted moment ("First snow of the season") drawn as a gold pill */
+  badge?: string
 }
 
 function stops(bg: string): string[] {
@@ -105,6 +107,25 @@ export async function drawShareCard(info: ShareInfo): Promise<Blob> {
   g.globalAlpha = 0.85
   g.fillText(info.hiLo, 80, 650)
   g.globalAlpha = 1
+  if (info.badge) {
+    g.shadowBlur = 0
+    g.font = `700 44px ${font}`
+    const text = `✦  ${info.badge}`
+    const bw = g.measureText(text).width + 64
+    const by = H - 470
+    g.fillStyle = 'rgba(255, 196, 100, 0.28)'
+    g.strokeStyle = 'rgba(255, 214, 140, 0.8)'
+    g.lineWidth = 3
+    g.beginPath()
+    if (typeof g.roundRect === 'function') g.roundRect(80, by, Math.min(bw, W - 160), 84, 42)
+    else g.rect(80, by, Math.min(bw, W - 160), 84)
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#ffe2a6'
+    g.fillText(text, 112, by + 57)
+    g.fillStyle = '#fff'
+    g.shadowBlur = 18
+  }
   if (info.line) {
     g.font = `500 42px ${font}`
     const words = info.line.split(' ')
