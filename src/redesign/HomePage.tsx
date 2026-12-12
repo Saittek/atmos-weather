@@ -11,6 +11,7 @@ import {
   convertTemp,
   formatHour,
   formatSpeed,
+  formatSnow,
   formatTime,
   parseWeatherLocal,
   type Units,
@@ -26,6 +27,10 @@ import { SolaraMark } from './SolaraLogo'
 import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
 import { SmartCards, useSmartData, type ExtraSheet } from './SmartCards'
 import { SiteAbout } from './SiteAbout'
+import { Horizon, seasonFor } from './special/Horizon'
+import { Frost, GlassDrops } from './special/Feel'
+import { MomentCard, dismissMoment, useMoment } from './special/Moments'
+import { goldenHourNote, localParts, newYearNote, seasonEventToday, sunPhaseAt } from './special/sunPhase'
 import { AlmanacBody, ExtrasBody, ModelsBody, ShareBody, TripBody } from './ExtraSheets'
 import { useExtras, readExtras } from './insights/extras'
 import { planExtraNotifications } from './insights/notify'
@@ -526,6 +531,22 @@ export function HomePage() {
 
   const scene: SceneKey = preview?.scene ?? scrubScene ?? view?.scene ?? 'cloudy'
 
+  // ---- Special touches: real-sun sky, weather you can feel, horizon, surprises ----
+  const [fx] = useExtras()
+  const nowMs = Date.now()
+  const skyMs = scrubHour && weather ? parseWeatherLocal(scrubHour.key, weather.timezone) : nowMs
+  const phase = weather && view && !preview ? sunPhaseAt(weather, skyMs, scrubHour ? scrubHour.isDay : view.isDay) : 'day'
+  const shownTemp = scrubHour ? scrubHour.temp : (view?.temp ?? 10)
+  const feelsNow = view?.feels ?? shownTemp
+  const effectsOn = fx.skyEffects && !preview
+  const heat = effectsOn && (shownTemp >= 30 || (!scrubHour && feelsNow >= 32))
+  const frost = effectsOn && !scrubHour && feelsNow <= -20 ? 0.45 + Math.min(0.55, (-20 - feelsNow) / 25) : 0
+  const wetGlass = effectsOn && (scene === 'rain' || scene === 'heavyrain' || scene === 'storm')
+  const newYear = weather ? newYearNote(weather, nowMs) : null
+  const seasonEvent = weather ? seasonEventToday(weather, nowMs) : null
+  const golden = weather && view && view.code <= 2 && !scrubHour ? goldenHourNote(weather, nowMs) : null
+  const season = weather ? seasonFor(weather.latitude, localParts(nowMs, weather.timezone).m, shownTemp) : 'summer'
+
   // Severe-weather alerts in the background (were only running on the old dashboard)
   const alertsOn = Boolean(w.notifyAlerts || w.severeMode)
   useThreatProximity(location?.latitude, location?.longitude, {
@@ -544,14 +565,18 @@ export function HomePage() {
 
   // Extras: insights data, notifications, sounds, haptics, Lock Screen countdown
   const smart = useSmartData(weather ?? null, location ?? null, units)
-  const [extras] = useExtras()
+  const auroraLevel: 'none' | 'faint' | 'bright' =
+    !effectsOn || !smart.aurora ? 'none' : smart.aurora.level === 'great' || smart.aurora.level === 'good' ? 'bright' : smart.aurora.level === 'possible' ? 'faint' : 'none'
+  const moment = useMoment(weather ?? null, location ?? null, (c) => `${t(c, units)}°`, (cm) => formatSnow(cm, units))
+  const [momentHidden, setMomentHidden] = useState<string | null>(null)
+  const extras = fx
   const native = isNativeApp()
   const fmtT = useCallback((c: number) => `${t(c, units)}°`, [units])
   useEffect(() => {
     if (!weather || !location) return
     void planExtraNotifications({ w: weather, loc: location, extras: readExtras(), fmt: fmtT, aurora: smart.aurora })
     if (extras.liveActivity) void syncPrecipActivity(weather, location, units)
-  }, [weather, location, smart.aurora, extras.morningNote, extras.plugAlerts, extras.auroraAlerts, extras.liveActivity, fmtT, units])
+  }, [weather, location, smart.aurora, extras.morningNote, extras.plugAlerts, extras.auroraAlerts, extras.goldenHour, extras.liveActivity, fmtT, units])
   useEffect(() => {
     if (!extras.sounds) return
     playAmbience(scene)
@@ -594,12 +619,42 @@ export function HomePage() {
       setShareBusy(false)
     }
   }
+  const shareMoment = async (title: string, detail: string) => {
+    if (!view || !location) return
+    setShareBusy(true)
+    try {
+      const r = await shareSky({
+        scene,
+        place: location.name,
+        temp: `${t(view.temp, units)}°`,
+        label: view.label,
+        hiLo: `H ${t(view.hi, units)}°  ·  L ${t(view.lo, units)}°`,
+        badge: title,
+        line: detail,
+      })
+      if (!r.shared && r.url) {
+        setShareUrl(r.url)
+        setSheet('share')
+      }
+    } finally {
+      setShareBusy(false)
+    }
+  }
   const placeName = location?.name ?? 'Solara'
   const updated = minutesAgo(w.updatedAt)
 
   return (
     <div className="sx">
-      <SkyBackground scene={scene} />
+      <SkyBackground
+        scene={scene}
+        phase={phase}
+        aurora={auroraLevel}
+        heat={heat}
+        fireworks={effectsOn && Boolean(newYear?.fireworks)}
+        halo={Boolean(seasonEvent) && !preview}
+      />
+      {frost > 0 && <Frost strength={frost} />}
+      {wetGlass && <GlassDrops heavy={scene !== 'rain'} />}
 
       {(pull.pulling || pull.refreshing) && (
         <div className="sx-ptr" style={{ transform: `translate(-50%, ${pull.refreshing ? 12 : Math.max(0, pull.distance - 24)}px)` }}>
@@ -708,6 +763,33 @@ export function HomePage() {
               </div>
             </section>
 
+            {(golden || seasonEvent || newYear) && (
+              <div className="sx-skychips" aria-label="Today in the sky">
+                {newYear && (
+                  <span className="sx-skychip is-party">
+                    <span className="sx-skychip-i" aria-hidden="true">🎆</span>
+                    {newYear.text}
+                  </span>
+                )}
+                {seasonEvent && (
+                  <span className="sx-skychip is-season">
+                    <span className="sx-skychip-i" aria-hidden="true">{seasonEvent.kind.endsWith('solstice') ? '☀︎' : '◐'}</span>
+                    {seasonEvent.text}
+                  </span>
+                )}
+                {golden && (
+                  <span className="sx-skychip is-golden">
+                    <span className="sx-skychip-i" aria-hidden="true">◒</span>
+                    {golden.text}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {weather && fx.skyEffects && (
+              <Horizon lat={weather.latitude} lon={weather.longitude} season={season} phase={preview ? 'day' : phase} heat={heat} />
+            )}
+
             {activeAlerts.length > 0 ? (
               <button type="button" className="sx-card sx-glass sx-alert sx-mob" onClick={() => setSheet('alerts')}>
                 <Icon.warn />
@@ -751,6 +833,18 @@ export function HomePage() {
                 />
               </label>
             </section>
+
+            {moment && momentHidden !== moment.key && (
+              <MomentCard
+                moment={moment}
+                busy={shareBusy}
+                onShare={() => void shareMoment(moment.title, moment.detail)}
+                onClose={() => {
+                  dismissMoment(moment.key)
+                  setMomentHidden(moment.key)
+                }}
+              />
+            )}
 
             {weather && <SmartCards w={weather} units={units} data={smart} onOpen={(s) => void openExtra(s)} />}
 

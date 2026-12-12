@@ -8,10 +8,12 @@ import type { AuroraChance } from './aurora'
 import type { Extras } from './extras'
 import { whatToWear } from './extras'
 import { SNOW_CODES, hoursAround } from './hours'
+import { sunTimes } from '../special/sunPhase'
 
 const ID_MORNING = 7101
 const ID_PLUG = 7102
 const ID_AURORA = 7103
+const ID_GOLDEN = 7104
 
 export async function askNotificationPermission(): Promise<boolean> {
   if (!isNativeApp()) {
@@ -42,7 +44,7 @@ export async function planExtraNotifications(opts: {
     LN = (await import('@capacitor/local-notifications')).LocalNotifications
     const perm = await LN.checkPermissions()
     if (perm.display !== 'granted') return
-    await LN.cancel({ notifications: [{ id: ID_MORNING }, { id: ID_PLUG }, { id: ID_AURORA }] })
+    await LN.cancel({ notifications: [{ id: ID_MORNING }, { id: ID_PLUG }, { id: ID_AURORA }, { id: ID_GOLDEN }] })
   } catch {
     return
   }
@@ -92,6 +94,28 @@ export async function planExtraNotifications(opts: {
   if (extras.auroraAlerts && aurora && (aurora.level === 'good' || aurora.level === 'great') && aurora.bestMs) {
     const at = new Date(Math.max(now + 60_000, aurora.bestMs - 30 * 60_000))
     list.push({ id: ID_AURORA, title: aurora.title, body: aurora.detail, schedule: { at } })
+  }
+
+  if (extras.goldenHour) {
+    const s = sunTimes(w, now)
+    // Today's golden hour, or tomorrow's once today's has passed
+    const sets = [s?.set, s ? s.set + 86400_000 : undefined].filter((x): x is number => x != null)
+    for (const set of sets) {
+      const start = set - 60 * 60_000
+      const at = start - 20 * 60_000
+      if (at <= now + 60_000) continue
+      const h = hours.find((x) => Math.abs(x.ms - set) <= 45 * 60_000)
+      if (h && h.cloud <= 60 && h.pop < 40) {
+        const sky = h.cloud <= 20 ? 'Clear skies' : 'Mostly clear skies'
+        list.push({
+          id: ID_GOLDEN,
+          title: 'Golden hour in 20 minutes',
+          body: `${sky} in ${loc.name} · sunset at ${new Date(set).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}.`,
+          schedule: { at: new Date(at) },
+        })
+      }
+      break
+    }
   }
 
   if (list.length) {
