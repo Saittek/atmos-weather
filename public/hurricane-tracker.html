@@ -3,131 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hurricane Tracker — Live NHC Tracks | Solara</title>
-    <meta
-      name="description"
-      content="Track active hurricanes and tropical cyclones with NHC past tracks, forecast cones, and global radar on Solara’s 3D Earth."
-    />
-    <meta name="robots" content="index,follow" />
-    <link rel="canonical" href="https://solaraweather.com/hurricane-tracker.html" />
-    <meta property="og:title" content="Hurricane Tracker — Solara" />
-    <meta
-      property="og:description"
-      content="Active storms, past track, forecast path, and global radar on a 3D globe."
-    />
+    <title>Hurricane tracker | Solara</title>
+    <meta name="description" content="Track active hurricanes and tropical storms on Solara’s 3D Earth with official National Hurricane Center tracks and forecast cones, plus how to read a hurricane forecast and what it means for Canada." />
+    <link rel="canonical" href="https://solaraweather.com/hurricane-tracker" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://solaraweather.com/hurricane-tracker.html" />
-    <meta property="og:image" content="https://solaraweather.com/icons/icon-512.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/png" href="/icons/favicon-32.png" />
-    <style>
-      :root {
-        color-scheme: dark;
-        --bg: #070b14;
-        --card: rgba(15, 23, 42, 0.85);
-        --text: #f1f5f9;
-        --mute: #94a3b8;
-        --accent: #fbbf24;
-        --border: rgba(251, 191, 36, 0.28);
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-        background: radial-gradient(1000px 520px at 10% 0%, #7c2d12 0%, transparent 50%),
-          radial-gradient(800px 480px at 90% 10%, #0c4a6e 0%, transparent 45%), var(--bg);
-        color: var(--text);
-        line-height: 1.55;
-      }
-      main {
-        max-width: 40rem;
-        margin: 0 auto;
-        padding: 2.5rem 1.25rem 4rem;
-      }
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.55rem;
-        text-decoration: none;
-        color: var(--text);
-        font-weight: 700;
-        margin-bottom: 1.5rem;
-      }
-      .brand img { width: 40px; height: 40px; border-radius: 10px; }
-      h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin: 0 0 0.75rem; }
-      .lead { color: var(--mute); font-size: 1.05rem; margin: 0 0 1.5rem; }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 1.1rem 1.2rem;
-        margin: 1rem 0;
-      }
-      ul { margin: 0.4rem 0 0; padding-left: 1.15rem; color: var(--mute); }
-      li { margin: 0.35rem 0; }
-      .actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
-      a.btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 48px;
-        padding: 0.65rem 1.1rem;
-        border-radius: 12px;
-        font-weight: 700;
-        text-decoration: none;
-        border: 1px solid rgba(255,255,255,0.15);
-      }
-      a.btn-primary {
-        background: linear-gradient(135deg, #f59e0b, #dc2626);
-        color: #fff;
-        border: none;
-      }
-      a.btn-ghost { color: var(--text); background: rgba(255,255,255,0.06); }
-      footer { margin-top: 2.5rem; color: var(--mute); font-size: 0.85rem; }
-      footer a { color: #7dd3fc; }
-    </style>
+    <meta property="og:site_name" content="Solara" />
+    <meta property="og:title" content="Hurricane tracker" />
+    <meta property="og:description" content="Track active hurricanes and tropical storms on Solara’s 3D Earth with official National Hurricane Center tracks and forecast cones, plus how to read a hurricane forecast and what it means for Canada." />
+    <meta property="og:url" content="https://solaraweather.com/hurricane-tracker" />
+    <meta name="theme-color" content="#070b14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+    
   </head>
   <body>
+    <header class="site-head">
+      <a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="34" height="34" />Solara</a>
+      <nav class="site-nav" aria-label="Site"><a href="/">Open app</a><a href="/guides/">Guides</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+    </header>
     <main>
-      <a class="brand" href="/">
-        <img src="/icons/solara-logo.png" alt="" width="40" height="40" />
-        Solara
-      </a>
+      
       <h1>Hurricane tracker</h1>
-      <p class="lead">
-        Follow active tropical cyclones with National Hurricane Center tracks on a spinning 3D
-        Earth — past path, forecast, and global radar in one view.
-      </p>
+      <p class="lead">Follow active hurricanes and tropical storms on a 3D globe, with official past tracks and forecast cones from the US National Hurricane Center, global radar and satellite clouds.</p>
+      <a class="cta" href="/globe">Open the 3D hurricane tracker</a>
 
-      <div class="card">
-        <strong>On the Earth page</strong>
-        <ul>
-          <li>Active storm list with intensity and movement</li>
-          <li>Past track (white) and forecast path / cone</li>
-          <li>Global radar loop under the storm layers</li>
-          <li>Basin chips: Atlantic, E/C/W Pacific, and more</li>
-        </ul>
-      </div>
+      <h2>What the tracker shows</h2>
+      <ul>
+        <li><strong>Active storms</strong> in the Atlantic and eastern Pacific, with their name, strength and movement.</li>
+        <li><strong>Past track</strong> — where the storm has been.</li>
+        <li><strong>Forecast track and cone</strong> — where forecasters expect the centre of the storm to go over the next five days.</li>
+        <li><strong>Global radar and clouds</strong>, so you can see the storm’s rain bands as it nears land.</li>
+      </ul>
 
-      <div class="actions">
-        <a class="btn btn-primary" href="/globe">Open 3D Earth</a>
-        <a class="btn btn-ghost" href="/chase">Storm chasers desk</a>
-        <a class="btn btn-ghost" href="/radar">Live radar</a>
-        <a class="btn btn-ghost" href="/">Forecast home</a>
-      </div>
+      <h2>Hurricane strength categories</h2>
+      <p>Hurricanes are rated on the Saffir-Simpson scale, based on their maximum sustained wind speed. The scale only describes wind — storm surge and flooding rain can be deadly at any category.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Category</th><th>Sustained wind</th><th>Typical damage</th></tr></thead>
+        <tbody>
+          <tr><td>Tropical storm</td><td>63–118 km/h</td><td>Gets a name. Heavy rain and flooding are the main threats.</td></tr>
+          <tr><td>1</td><td>119–153 km/h</td><td>Damage to roofs, siding and trees; power outages.</td></tr>
+          <tr><td>2</td><td>154–177 km/h</td><td>Major roof damage, many trees down, outages lasting days.</td></tr>
+          <tr><td>3 (major)</td><td>178–208 km/h</td><td>Devastating damage; electricity and water may be out for days to weeks.</td></tr>
+          <tr><td>4 (major)</td><td>209–251 km/h</td><td>Catastrophic damage; areas may be uninhabitable for weeks.</td></tr>
+          <tr><td>5 (major)</td><td>252 km/h or more</td><td>Catastrophic; a high share of homes destroyed.</td></tr>
+        </tbody>
+      </table></div>
 
-      <footer>
-        <p>
-          Official guidance always comes from the
-          <a href="https://www.nhc.noaa.gov/" rel="noopener noreferrer">National Hurricane Center</a>
-          and your local emergency management.
-        </p>
-        <p>
-          <a href="/privacy.html">Privacy</a> · <a href="/support.html">Support</a> ·
-          <a href="/live-radar.html">Live radar</a>
-        </p>
-      </footer>
+      <h2>How to read the forecast cone</h2>
+      <p>The cone shows where the <em>centre</em> of the storm is likely to travel. It is sized so that, historically, the centre has stayed inside it about two-thirds of the time. That means:</p>
+      <ul>
+        <li>The storm can still track outside the cone, about one time in three.</li>
+        <li>The cone says nothing about the storm’s size. Wind, rain and storm surge often reach hundreds of kilometres beyond it.</li>
+        <li>The cone widens with time because forecasts get less certain further ahead. Day 4 and day 5 positions can shift a lot.</li>
+      </ul>
+
+      <h2>Hurricanes and Canada</h2>
+      <p>The Atlantic hurricane season runs from June 1 to November 30, with most activity from mid-August to mid-October. Storms that reach Atlantic Canada have usually weakened or become <em>post-tropical</em>, but that doesn’t make them harmless. As they lose their tropical structure they often grow larger, spreading damaging winds and heavy rain over a much wider area. Post-tropical Fiona in 2022 was one of the most damaging storms in Atlantic Canada’s history.</p>
+      <p>In Canada, official hurricane information and warnings come from Environment and Climate Change Canada’s Canadian Hurricane Centre. Solara shows Environment Canada warnings for your location on the Today screen and can send you a notification when one is issued.</p>
+
+      <h2>Before a storm arrives</h2>
+      <ul>
+        <li>Follow official warnings and any evacuation orders from local authorities.</li>
+        <li>Secure or bring in outdoor furniture and anything the wind can throw.</li>
+        <li>Charge your phone and power banks, and keep an emergency kit with water, food, a flashlight, a radio and medications for at least 72 hours.</li>
+        <li>Never drive through flooded roads. See <a href="/guides/storm-safety">Severe storm safety</a> for more.</li>
+      </ul>
+      <p>Official forecasts: <a href="https://www.nhc.noaa.gov/" rel="noreferrer">National Hurricane Center</a>.</p>
     </main>
+    <footer class="site-foot">
+      <nav aria-label="Footer"><a href="/">Solara app</a><a href="/guides/">Weather guides</a><a href="/live-radar">Live radar</a><a href="/hurricane-tracker">Hurricane tracker</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+      <div>Solara is made by an independent developer in Saskatchewan. Forecasts are guidance — always follow official warnings from Environment Canada or the US National Weather Service.</div>
+    </footer>
   </body>
 </html>

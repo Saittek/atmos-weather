@@ -71,14 +71,6 @@ body.native-ios {
   width: 100%;
   max-width: 100%;
 }
-body.native-ios .app-shell {
-  padding-left: max(0.85rem, var(--sal));
-  padding-right: max(0.85rem, var(--sar));
-  padding-bottom: max(2.5rem, calc(var(--sab) + 1.25rem));
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow-x: clip;
-}
 
 /*
  * iOS camera cutout / Dynamic Island:
@@ -90,46 +82,21 @@ body.native-ios .app {
 }
 
 /* Alert strip owns the notch padding when expanded */
-body.native-ios .alert-top-bar:not(.alert-top-bar-mini) {
-  padding-top: max(0.35rem, var(--sat));
-}
 /* Expanded alerts already include safe-area — don't double-offset the topbar */
-body.native-ios .app.has-alerts:not(.alerts-minimized) {
-  --topbar-offset: 0.4rem;
-}
-body.native-ios .app.has-alerts.alerts-minimized {
-  /* Circle lives in the top bar — no extra strip under the notch */
-  --alert-bar-h: 0px;
-  --topbar-offset: calc(var(--sat) + 0.35rem);
-}
 
 /* Dashboard content must clear fixed topbar + safe area */
-body.native-ios .app-shell {
-  padding-top: calc(
-    var(--topbar-h, 4.5rem) + var(--alert-bar-h, 0px) + var(--topbar-offset, 0.45rem) + 0.75rem
-  ) !important;
-}
 
-body.native-ios .radar-page-bar,
-body.native-ios .mode-page-bar,
-body.native-ios .widget-bar,
-body.native-ios .globe-page-bar,
-body.native-ios .chaser-topbar,
-body.native-ios .sg-topbar {
+body.native-ios .mode-page-bar {
   padding-top: max(0.55rem, calc(var(--sat) + 0.25rem)) !important;
   padding-left: max(0.75rem, var(--sal)) !important;
   padding-right: max(0.75rem, var(--sar)) !important;
 }
 
-body.native-ios .radar-page,
 body.native-ios .mode-page {
   padding-bottom: var(--sab);
 }
 
 /* Account popover: stay under topbar + cutout */
-body.native-ios .account-popover-portal {
-  top: calc(var(--sat) + var(--alert-bar-h, 0px) + var(--topbar-h, 4.5rem) + 0.5rem);
-}
 
 .error-boundary-actions {
   display: flex;

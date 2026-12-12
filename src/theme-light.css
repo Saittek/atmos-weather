@@ -20,41 +20,19 @@
   background: var(--bg-body);
 }
 
-[data-theme='light'] .bg-noise {
-  opacity: 0.025;
-}
-
-[data-theme='light'] .orb-mesh {
-  opacity: 0.07;
-  background-image:
-    linear-gradient(rgba(15, 23, 42, 0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.12) 1px, transparent 1px);
-}
-
 /* Shell chrome — tokens only */
 [data-theme='light'] .topbar,
-[data-theme='light'] .settings-more-menu,
-[data-theme='light'] .settings-sheet,
-[data-theme='light'] .search-results,
-[data-theme='light'] .auth-modal,
-[data-theme='light'] .account-popover {
+[data-theme='light'] .auth-modal {
   background: var(--glass-strong);
   color: var(--text);
   border-color: var(--border-strong);
 }
 
-[data-theme='light'] .settings-sheet-backdrop,
 [data-theme='light'] .auth-backdrop {
   background: rgba(15, 23, 42, 0.4);
 }
 
-[data-theme='light'] .settings-sheet {
-  background: var(--bg-elevated);
-  box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.14);
-}
-
-[data-theme='light'] .panel,
-[data-theme='light'] .advanced-section {
+[data-theme='light'] .panel {
   color: var(--text);
   border-color: var(--border);
 }
@@ -74,21 +52,12 @@
 [data-theme='light'] .panel-header h2,
 [data-theme='light'] .panel strong,
 [data-theme='light'] .condition,
-[data-theme='light'] .temp-big,
 [data-theme='light'] .h-temp,
-[data-theme='light'] .brand strong,
-[data-theme='light'] .result-name,
-[data-theme='light'] .settings-sheet-head strong,
-[data-theme='light'] .settings-more-row strong {
+[data-theme='light'] .brand strong {
   color: var(--text);
   background: none;
   -webkit-background-clip: unset;
   background-clip: unset;
-}
-
-[data-theme='light'] .temp-big {
-  text-shadow: 0 2px 12px rgba(15, 23, 42, 0.08);
-  filter: none;
 }
 
 [data-theme='light'] .place-name {
@@ -98,54 +67,27 @@
   background-clip: unset;
 }
 
-[data-theme='light'] .hero-grid {
-  opacity: 0.08;
-  background-image:
-    linear-gradient(rgba(15, 23, 42, 0.18) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.18) 1px, transparent 1px);
-}
-
-[data-theme='light'] .current-3d-wrap {
-  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.12));
-}
-
 /* Chips — token-driven, no !important (redesign cascade handles most) */
 [data-theme='light'] .chip-btn,
-[data-theme='light'] .chip-toggle,
-[data-theme='light'] .unit-toggle,
-[data-theme='light'] .unit-toggle button,
-[data-theme='light'] .icon-chip,
-[data-theme='light'] .search-input-wrap,
-[data-theme='light'] .theme-toggle button,
-[data-theme='light'] .density-toggle button {
+[data-theme='light'] .theme-toggle button {
   background: var(--chip-bg);
   color: var(--text);
   border-color: var(--border);
 }
 
 [data-theme='light'] .chip-btn:hover,
-[data-theme='light'] .icon-chip:hover,
-[data-theme='light'] .unit-toggle button:hover,
 [data-theme='light'] .theme-toggle button:hover {
   background: var(--chip-bg-hover);
 }
 
 [data-theme='light'] .chip-btn.active,
-[data-theme='light'] .unit-toggle button.active,
-[data-theme='light'] .theme-toggle button.active,
-[data-theme='light'] .density-toggle button.active {
+[data-theme='light'] .theme-toggle button.active {
   background: var(--chip-active-bg);
   border-color: var(--border-accent);
   color: #0c4a6e;
   font-weight: 700;
 }
 
-[data-theme='light'] .geo-btn {
-  background: rgba(3, 105, 161, 0.12);
-  color: var(--accent);
-}
-
-[data-theme='light'] .search-input,
 [data-theme='light'] .auth-form input,
 [data-theme='light'] select,
 [data-theme='light'] textarea {
@@ -154,63 +96,13 @@
   border-color: var(--border);
 }
 
-[data-theme='light'] .search-input::placeholder,
 [data-theme='light'] .auth-form input::placeholder {
   color: var(--text-mute);
 }
 
-[data-theme='light'] .search-spinner {
-  border-color: rgba(15, 23, 42, 0.15);
-  border-top-color: var(--accent);
-}
-
-[data-theme='light'] .settings-more-row,
-[data-theme='light'] .module-prefs-row {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
-}
-
-[data-theme='light'] .settings-more-row:hover,
-[data-theme='light'] .module-prefs-row:hover {
-  background: var(--surface-2);
-}
-
 /* Lists / cards */
-[data-theme='light'] .hourly-card,
-[data-theme='light'] .pin-card,
-[data-theme='light'] .wxwise-site-chip,
-[data-theme='light'] .allergy-risk-pill,
-[data-theme='light'] .favorites-list li {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
-}
 
-[data-theme='light'] .hourly-card.is-now,
-[data-theme='light'] .hourly-card:first-child {
-  background: linear-gradient(180deg, rgba(3, 105, 161, 0.12), rgba(3, 105, 161, 0.04));
-  border-color: rgba(3, 105, 161, 0.35);
-}
-
-[data-theme='light'] .daily-row:hover,
-[data-theme='light'] .daily-list li.open .daily-row,
-[data-theme='light'] .search-results button:hover,
-[data-theme='light'] .search-results button.active {
-  background: var(--row-hover);
-}
-
-[data-theme='light'] .advanced-section {
-  background: var(--surface);
-}
-
-[data-theme='light'] .advanced-toggle:hover {
-  background: rgba(3, 105, 161, 0.06);
-}
-
-[data-theme='light'] .skeleton,
-[data-theme='light'] .skel,
-[data-theme='light'] .skeleton-line {
+[data-theme='light'] .skeleton {
   background: linear-gradient(
     90deg,
     rgba(15, 23, 42, 0.05) 0%,
@@ -227,28 +119,15 @@
 [data-theme='light'] .place-meta,
 [data-theme='light'] .local-time,
 [data-theme='light'] .feels,
-[data-theme='light'] .hi-lo,
 [data-theme='light'] .h-time,
 [data-theme='light'] .h-label,
 [data-theme='light'] .h-pop,
-[data-theme='light'] .feed-label,
-[data-theme='light'] .brand-tag,
-[data-theme='light'] .result-meta,
-[data-theme='light'] .radar-sub,
 [data-theme='light'] .auth-foot,
-[data-theme='light'] .detail-grid .label,
-[data-theme='light'] .detail-grid.mini .label,
-[data-theme='light'] .settings-more-label,
-[data-theme='light'] .settings-more-row em,
 [data-theme='light'] .empty-lead,
-[data-theme='light'] .empty-state-rich,
-[data-theme='light'] .module-prefs-row em,
-[data-theme='light'] .current-source-line,
-[data-theme='light'] .today-hero-source {
+[data-theme='light'] .empty-state-rich {
   color: var(--text-mute);
 }
 
-[data-theme='light'] .detail-grid .value,
 [data-theme='light'] .h-temp {
   color: var(--text);
 }
@@ -262,11 +141,6 @@
 }
 
 [data-theme='light'] a {
-  color: var(--accent);
-}
-
-[data-theme='light'] .install-widget-link,
-[data-theme='light'] .onboard-ios-hint a {
   color: var(--accent);
 }
 
@@ -287,47 +161,25 @@
 }
 
 /* Full-page radar chrome — keep map stage dark for contrast */
-[data-theme='light'] .radar-page {
-  background: var(--page-bg);
-  color: var(--text);
-}
 
-[data-theme='light'] .radar-page-bar,
 [data-theme='light'] .radar-panel.radar-page-mode {
   background: var(--page-bar-bg);
   color: var(--text);
   border-color: var(--page-bar-border);
 }
 
-[data-theme='light'] .radar-page-title strong,
-[data-theme='light'] .radar-panel.radar-page-mode .radar-header h2 {
-  color: var(--text);
-  background: none;
-  -webkit-background-clip: unset;
-  background-clip: unset;
-}
-
-[data-theme='light'] .radar-page-title span,
-[data-theme='light'] .radar-panel.radar-page-mode .radar-sub {
-  color: var(--page-muted);
-}
-
-[data-theme='light'] .radar-page .chip-btn,
-[data-theme='light'] .radar-page-bar .chip-btn,
 [data-theme='light'] .radar-panel.radar-page-mode .chip-btn {
   background: var(--chip-bg);
   color: var(--text);
   border-color: var(--border);
 }
 
-[data-theme='light'] .radar-page .chip-btn.active,
 [data-theme='light'] .radar-panel.radar-page-mode .chip-btn.active {
   background: var(--chip-active-bg);
   color: #0c4a6e;
   border-color: var(--border-accent);
 }
 
-[data-theme='light'] .radar-panel.radar-page-mode .radar-stage,
 [data-theme='light'] .radar-panel.radar-page-mode .sr-stage,
 [data-theme='light'] .radar-panel.is-fullscreen {
   background: #0f172a;
@@ -340,17 +192,6 @@
 }
 
 /* Leaflet zoom (map libs hard-code dark styles) */
-[data-theme='light'] .radar-map .leaflet-control-zoom a {
-  background: rgba(255, 255, 255, 0.95);
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.15);
-}
-
-[data-theme='light'] .storm-chip.storm-on {
-  color: #991b1b;
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(168, 85, 247, 0.12));
-  border-color: rgba(185, 28, 28, 0.45);
-}
 
 [data-theme='light'] .rain-hour-track {
   background: rgba(15, 23, 42, 0.08);
@@ -358,42 +199,6 @@
 
 [data-theme='light'] .rain-hour-fill.dry {
   background: rgba(15, 23, 42, 0.06);
-}
-
-[data-theme='light'] .area-chat-fab.is-open {
-  background: #ffffff;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.15);
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-}
-
-[data-theme='light'] .area-chat-fab-dot {
-  border-color: #ffffff;
-}
-
-[data-theme='light'] .onboard-backdrop,
-[data-theme='light'] .first-run-coach {
-  background: rgba(15, 23, 42, 0.45);
-}
-
-[data-theme='light'] .onboard-card,
-[data-theme='light'] .first-run-coach-card {
-  background:
-    linear-gradient(160deg, rgba(3, 105, 161, 0.08), transparent 45%),
-    #ffffff;
-  border-color: var(--border-strong);
-  color: var(--text);
-  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.15);
-}
-
-[data-theme='light'] .onboard-card p,
-[data-theme='light'] .first-run-coach-card p {
-  color: var(--text-dim);
-}
-
-[data-theme='light'] .onboard-progress span,
-[data-theme='light'] .first-run-step-dot {
-  background: rgba(15, 23, 42, 0.12);
 }
 
 [data-theme='light'] ::-webkit-scrollbar-thumb {
@@ -415,10 +220,6 @@ html.mobile-perf[data-theme='light'] .topbar {
   color: #0f172a;
 }
 
-[data-theme='light'] .brand-mark {
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.1), 0 2px 10px rgba(15, 23, 42, 0.12);
-}
-
 [data-theme='light'] select {
   background-color: var(--surface-solid);
   color: var(--text);
@@ -431,33 +232,10 @@ html.mobile-perf[data-theme='light'] .topbar {
   border-color: var(--border);
 }
 
-[data-theme='light'] .wxwise-site-chip.active {
-  color: #0e7490;
-  background: rgba(8, 145, 178, 0.12);
-  border-color: rgba(8, 145, 178, 0.4);
-}
-
 /* ===== Globe page light chrome ===== */
 [data-theme='light'] .globe-page {
   background: linear-gradient(180deg, #dbeafe 0%, #e2e8f0 40%, #cbd5e1 100%);
   color: #0f172a;
-}
-
-[data-theme='light'] .globe-page-bar {
-  background: rgba(255, 255, 255, 0.92);
-  border-bottom-color: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-}
-
-[data-theme='light'] .globe-page-brand strong {
-  color: #0f172a;
-  background: none;
-  -webkit-background-clip: unset;
-  background-clip: unset;
-}
-
-[data-theme='light'] .globe-page-brand span {
-  color: rgba(15, 23, 42, 0.6);
 }
 
 [data-theme='light'] .globe-page .chip-btn {
@@ -473,10 +251,6 @@ html.mobile-perf[data-theme='light'] .topbar {
 }
 
 [data-theme='light'] .globe-controls,
-[data-theme='light'] .globe-storm-panel,
-[data-theme='light'] .globe-legend,
-[data-theme='light'] .globe-quiet-badge,
-[data-theme='light'] .globe-side-tools .chip-btn,
 [data-theme='light'] .globe-options-trigger,
 [data-theme='light'] .globe-options-menu,
 [data-theme='light'] .globe-options-chip,
@@ -487,33 +261,10 @@ html.mobile-perf[data-theme='light'] .topbar {
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
 }
 
-[data-theme='light'] .globe-hint,
-[data-theme='light'] .globe-legend-title,
 [data-theme='light'] .globe-options-heading,
 [data-theme='light'] .globe-timeline-marks,
 [data-theme='light'] .globe-frame-count {
   color: rgba(15, 23, 42, 0.62);
-}
-
-[data-theme='light'] .today-hero {
-  background: linear-gradient(155deg, rgba(14, 165, 233, 0.1), rgba(255, 255, 255, 0.92));
-}
-
-[data-theme='light'] .today-chip,
-[data-theme='light'] .outdoor-stat,
-[data-theme='light'] .outdoor-glance-tips li {
-  background: rgba(15, 23, 42, 0.04);
-  color: #0f172a;
-}
-
-[data-theme='light'] .outdoor-verdict-go {
-  color: #15803d;
-}
-[data-theme='light'] .outdoor-verdict-caution {
-  color: #a16207;
-}
-[data-theme='light'] .outdoor-verdict-avoid {
-  color: #b91c1c;
 }
 
 [data-theme='light'] .globe-options-chip.active,
@@ -527,19 +278,8 @@ html.mobile-perf[data-theme='light'] .topbar {
   border-top-color: rgba(15, 23, 42, 0.1);
 }
 
-[data-theme='light'] .globe-time,
-[data-theme='light'] .globe-storm-card,
-[data-theme='light'] .globe-storm-panel-head strong {
+[data-theme='light'] .globe-time {
   color: #0f172a;
-}
-
-[data-theme='light'] .globe-storm-card {
-  background: rgba(15, 23, 42, 0.04);
-  border-color: rgba(15, 23, 42, 0.1);
-}
-
-[data-theme='light'] .globe-storm-card-meta {
-  color: rgba(15, 23, 42, 0.65);
 }
 
 [data-theme='light'] .globe-speed select {
@@ -559,50 +299,20 @@ html.mobile-perf[data-theme='light'] .topbar {
 }
 
 /* Widget / chaser / stargaze pages */
-[data-theme='light'] .widget-page,
 [data-theme='light'] .chaser-page {
   background: var(--page-bg-grad);
   color: var(--text);
 }
 
-[data-theme='light'] .widget-bar {
-  background: var(--page-bar-bg);
-  border-bottom-color: var(--page-bar-border);
-  color: var(--text);
-}
-
-[data-theme='light'] .widget-brand,
-[data-theme='light'] .widget-hero h1,
-[data-theme='light'] .chaser-brand strong {
-  color: var(--text);
-  background: none;
-  -webkit-background-clip: unset;
-  background-clip: unset;
-}
-
-[data-theme='light'] .widget-cond,
-[data-theme='light'] .chaser-brand span {
-  color: var(--page-muted);
-}
-
-[data-theme='light'] .widget-page .chip-btn,
-[data-theme='light'] .chaser-page .chip-btn,
-[data-theme='light'] .chaser-page .unit-toggle button {
+[data-theme='light'] .chaser-page .chip-btn {
   background: var(--chip-bg);
   color: var(--text);
   border-color: var(--border);
 }
 
-[data-theme='light'] .chaser-page .chip-btn.active,
-[data-theme='light'] .chaser-page .unit-toggle button.active {
+[data-theme='light'] .chaser-page .chip-btn.active {
   background: var(--chip-active-bg);
   color: #0c4a6e;
-}
-
-[data-theme='light'] .chaser-disclaimer {
-  background: rgba(254, 226, 226, 0.75);
-  border-color: rgba(185, 28, 28, 0.3);
-  color: #991b1b;
 }
 
 [data-theme='light'] .chaser-hazard {
@@ -642,33 +352,10 @@ html.mobile-perf[data-theme='light'] .topbar {
   color: var(--text);
 }
 
-[data-theme='light'] .sg-topbar {
-  background: rgba(255, 255, 255, 0.9);
-  border-bottom-color: rgba(15, 23, 42, 0.1);
-}
-
-[data-theme='light'] .sg-title {
-  color: var(--text);
-  background: none;
-  -webkit-background-clip: unset;
-  background-clip: unset;
-}
-
 [data-theme='light'] .sg-page .panel {
   background: rgba(255, 255, 255, 0.9);
   border-color: rgba(15, 23, 42, 0.1);
   color: var(--text);
 }
 
-[data-theme='light'] .widget-alert {
-  background: rgba(3, 105, 161, 0.12);
-  border-color: rgba(3, 105, 161, 0.35);
-  color: #0c4a6e;
-}
-
 /* Severe mode light tint */
-[data-theme='light'] .app-severe {
-  --accent: #e11d48;
-  --border-accent: rgba(225, 29, 72, 0.35);
-  --chip-active-bg: rgba(225, 29, 72, 0.12);
-}

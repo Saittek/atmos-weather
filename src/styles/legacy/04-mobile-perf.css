@@ -4,52 +4,12 @@
  * Redesign layers (tokens + redesign*.css) load after this stack.
  */
 /* ===== Mobile performance mode (class set in main.tsx) ===== */
-html.mobile-perf .bg-noise,
-html.mobile-perf .ambient-orbs,
-html.mobile-perf .bg-scrim {
-  display: none !important;
-}
-
-.radar-collapsed-hint {
-  margin: 0.35rem 0 0.75rem;
-  padding: 0.75rem;
-  font-size: 0.88rem;
-  border-radius: 12px;
-  border: 1px dashed var(--border);
-  background: rgba(15, 23, 42, 0.4);
-}
 
 /* Mobile radar gate â€” light panel with a clear View radar action */
-.radar-cta-panel {
-  text-align: center;
-}
-.radar-cta-copy {
-  margin: 0.15rem 0 0.85rem;
-  font-size: 0.88rem;
-  line-height: 1.4;
-}
-.radar-cta-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  justify-content: center;
-  align-items: center;
-}
-.radar-view-btn {
-  min-width: min(100%, 16rem);
-  padding: 0.9rem 1.25rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  text-decoration: none;
-}
 
 html.mobile-perf .topbar,
 html.mobile-perf .panel,
-html.mobile-perf .settings-more-menu,
-html.mobile-perf .settings-sheet,
-html.mobile-perf .alert-top-bar,
-html.mobile-perf .chip-btn,
-html.mobile-perf .search-input-wrap {
+html.mobile-perf .chip-btn {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -84,15 +44,8 @@ html.mobile-perf .home-pins-scroll {
 }
 
 /* Reduce paint cost while scrolling lists */
-html.mobile-perf .hourly-card,
-html.mobile-perf .pin-card {
-  box-shadow: none !important;
-  transition: none !important;
-}
 
 /* Kill continuous CSS animations that burn battery */
-html.mobile-perf .pulse,
-html.mobile-perf .pulse.on,
 html.mobile-perf .spinner:not(.large) {
   animation: none !important;
 }
@@ -115,7 +68,3 @@ html.mobile-perf[data-theme='light'] .topbar {
 }
 
 /* Radar crossfade layers â€” no CSS transition (opacity driven by rAF) */
-.radar-tiles.radar-fade-a,
-.radar-tiles.radar-fade-b {
-  transition: none !important;
-}
