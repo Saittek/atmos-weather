@@ -92,14 +92,6 @@ export function ExplorePage() {
         </Link>
 
         <SettingsCard w={w} />
-
-        <nav className="sx-legal" aria-label="About Solara">
-          <a href="/guides/">Weather guides</a>
-          <a href="/about">About</a>
-          <a href="/contact">Contact</a>
-          <a href="/support">Support</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
       </main>
       <TabBar active="explore" alertCount={alerts.length} />
     </div>

@@ -18,52 +18,6 @@
   background: radial-gradient(ellipse at 50% 30%, #0f2744 0%, #071018 55%, #020617 100%);
   color: #f1f5f9;
 }
-.globe-page-bar {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: max(0.55rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
-    0.55rem max(0.75rem, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--page-bar-border, rgba(148, 163, 184, 0.16));
-  background: var(--page-bar-bg, linear-gradient(180deg, rgba(8, 18, 36, 0.94), rgba(8, 18, 36, 0.82)));
-  color: var(--text);
-  backdrop-filter: blur(14px);
-  z-index: 2;
-}
-.globe-page-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  flex: 1;
-}
-.globe-page-earth {
-  font-size: 1.35rem;
-  line-height: 1;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.45));
-}
-.globe-page-brand strong {
-  display: block;
-  font-size: 0.98rem;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-.globe-page-brand span {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--page-muted, rgba(186, 230, 253, 0.75));
-}
-.globe-page-actions {
-  display: flex;
-  gap: 0.35rem;
-  flex-shrink: 0;
-}
-.globe-page-map {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-}
 .globe-stage {
   position: absolute;
   inset: 0;
@@ -229,67 +183,6 @@
   border-color: rgba(125, 211, 252, 0.65) !important;
   color: #f0f9ff !important;
 }
-.globe-options-legend {
-  font-size: 0.7rem;
-  color: rgba(226, 232, 240, 0.9);
-}
-.globe-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.22rem;
-}
-.globe-legend-swatch {
-  width: 1.1rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-.globe-legend-radar {
-  background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
-  height: 0.55rem;
-}
-.globe-legend-past {
-  background: #f8fafc;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
-}
-.globe-legend-fcst {
-  background: repeating-linear-gradient(
-    90deg,
-    #fb7185 0 5px,
-    transparent 5px 8px
-  );
-  height: 0.35rem;
-  border-radius: 0;
-}
-.globe-legend-cone {
-  background: rgba(251, 191, 36, 0.55);
-  border: 1px solid #f59e0b;
-  height: 0.65rem;
-  border-radius: 4px;
-}
-.globe-legend-eclipse-partial {
-  background: rgba(251, 191, 36, 0.35);
-  border: 1px dashed #f59e0b;
-  height: 0.65rem;
-  border-radius: 4px;
-}
-.globe-legend-eclipse-total {
-  background: rgba(239, 68, 68, 0.75);
-  border: 1px solid #fca5a5;
-  height: 0.55rem;
-}
-.globe-legend-eclipse-center {
-  background: #fef08a;
-  box-shadow: 0 0 6px rgba(254, 240, 138, 0.6);
-}
-
-.globe-eclipse-hint {
-  margin: 0 0 0.4rem;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  color: rgba(203, 213, 225, 0.85);
-}
 
 /* Floating list of upcoming solar eclipses */
 .globe-eclipse-panel {
@@ -433,21 +326,6 @@
   }
 }
 
-.globe-quiet-badge {
-  position: absolute;
-  top: max(0.65rem, env(safe-area-inset-top, 0px));
-  left: 0.65rem;
-  z-index: 6;
-  padding: 0.4rem 0.65rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: rgba(226, 232, 240, 0.85);
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  backdrop-filter: blur(10px);
-}
-
 .globe-overlay-msg {
   position: absolute;
   inset: 0;
@@ -579,12 +457,6 @@
   padding: 0.35rem 0.65rem;
   font-size: 0.8rem;
 }
-.globe-hint {
-  margin: 0;
-  font-size: 0.7rem;
-  color: rgba(148, 163, 184, 0.95);
-  line-height: 1.35;
-}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -598,80 +470,6 @@
 }
 
 /* Tropical cyclones on globe */
-.globe-storm-panel {
-  position: absolute;
-  top: max(0.65rem, env(safe-area-inset-top, 0px));
-  left: 0.65rem;
-  z-index: 6;
-  width: min(17rem, calc(100% - 5rem));
-  max-height: min(38vh, 300px);
-  overflow: auto;
-  padding: 0.55rem 0.6rem;
-  border-radius: 14px;
-  background: rgba(12, 20, 38, 0.92);
-  border: 1px solid rgba(251, 191, 36, 0.38);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(14px);
-}
-.globe-storm-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  margin-bottom: 0.4rem;
-}
-.globe-storm-panel-head strong {
-  font-size: 0.85rem;
-}
-.globe-storm-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-.globe-storm-card {
-  width: 100%;
-  text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.22);
-  border-radius: 10px;
-  padding: 0.45rem 0.5rem;
-  color: #f8fafc;
-  cursor: pointer;
-}
-.globe-storm-card:hover {
-  border-color: rgba(251, 191, 36, 0.55);
-  background: rgba(251, 191, 36, 0.1);
-}
-.globe-storm-card-name {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.35rem;
-  font-weight: 700;
-  font-size: 0.88rem;
-}
-.globe-storm-card-name em {
-  font-style: normal;
-  font-weight: 650;
-  font-size: 0.7rem;
-  color: #fbbf24;
-}
-.globe-storm-card-meta {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.72rem;
-  color: rgba(226, 232, 240, 0.75);
-}
-.globe-storm-card-track {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.68rem;
-  color: #fda4af;
-  font-weight: 600;
-}
 .globe-storm-marker {
   display: inline-flex;
   align-items: center;
@@ -710,36 +508,9 @@
 }
 
 @media (max-width: 720px) {
-  .globe-side-tools {
-    right: 0.5rem;
-    left: 0.5rem;
-    max-width: none;
-    align-items: stretch;
-  }
-  .globe-basemap-row,
-  .globe-layer-row,
-  .globe-region-row {
-    justify-content: flex-start;
-  }
-  .globe-legend {
-    display: none;
-  }
-  .globe-storm-panel {
-    top: auto;
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom, 0px)) + 10.5rem);
-    max-height: min(28vh, 200px);
-    width: min(15.5rem, calc(100% - 1.2rem));
-  }
-  .globe-quiet-badge {
-    top: auto;
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom, 0px)) + 10.5rem);
-  }
   .globe-controls {
     left: 0.45rem;
     right: 0.45rem;
     padding: 0.55rem 0.6rem;
-  }
-  .globe-region-row .globe-region-btn:nth-child(n + 5) {
-    display: none;
   }
 }

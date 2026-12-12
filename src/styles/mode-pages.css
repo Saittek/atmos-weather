@@ -197,18 +197,8 @@
   transform: translateY(-1px);
 }
 
-.mode-page-nav .icon-chip {
-  width: 2.15rem;
-  height: 2.15rem;
-  padding: 0 !important;
-  display: inline-grid;
-  place-items: center;
-  font-size: 1rem;
-}
-
 /* Mission segment (Earth modes) — shared pill look */
-.mode-page .mode-segment,
-.mode-page .globe-mode-segment {
+.mode-page .mode-segment {
   display: inline-flex;
   gap: 0.18rem;
   padding: 0.2rem;
@@ -220,13 +210,11 @@
   scrollbar-width: none;
 }
 
-.mode-page .mode-segment::-webkit-scrollbar,
-.mode-page .globe-mode-segment::-webkit-scrollbar {
+.mode-page .mode-segment::-webkit-scrollbar {
   display: none;
 }
 
-.mode-page .mode-segment-chip,
-.mode-page .globe-mode-chip {
+.mode-page .mode-segment-chip {
   border: 0;
   background: transparent;
   color: var(--text-dim, rgba(226, 232, 240, 0.78));
@@ -244,14 +232,12 @@
     box-shadow 0.15s ease;
 }
 
-.mode-page .mode-segment-chip:hover,
-.mode-page .globe-mode-chip:hover {
+.mode-page .mode-segment-chip:hover {
   color: var(--text);
   background: rgba(255, 255, 255, 0.06);
 }
 
-.mode-page .mode-segment-chip.is-active,
-.mode-page .globe-mode-chip.is-active {
+.mode-page .mode-segment-chip.is-active {
   color: #fff;
   background: linear-gradient(
     135deg,
@@ -301,7 +287,6 @@
 /* Panels inside desk modes → dashboard glass */
 .mode-page--desk .panel,
 .mode-page--desk .chaser-section,
-.mode-page--desk .sg-card,
 .mode-page--desk .chaser-hazard {
   background: var(--glass, rgba(12, 18, 32, 0.55)) !important;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1)) !important;
@@ -312,16 +297,14 @@
 }
 
 .mode-page--desk .panel-header h2,
-.mode-page--desk .chaser-section-head h2,
-.mode-page--desk .sg-card h2 {
+.mode-page--desk .chaser-section-head h2 {
   letter-spacing: -0.02em;
   font-weight: 750;
 }
 
 /* Map page: radar/globe fill body */
 .mode-page--map .radar-panel.radar-page-mode,
-.mode-page--map .globe-stage,
-.mode-page--map .globe-root {
+.mode-page--map .globe-stage {
   height: 100% !important;
   min-height: 0 !important;
   border-radius: 0 !important;
@@ -338,7 +321,6 @@
   height: 100%;
 }
 
-.mode-page--map .radar-panel.radar-page-mode .radar-stage,
 .mode-page--map .radar-panel.radar-page-mode .sr-stage {
   flex: 1 1 0%;
   min-height: 260px;
@@ -348,24 +330,11 @@
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
-.mode-page--map .radar-panel.radar-page-mode .radar-controls {
-  background: var(--glass-strong, rgba(8, 12, 24, 0.82));
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 14px);
-  padding: 0.5rem 0.55rem !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
 /* Earth HUD chips match glass */
 .mode-page--globe .globe-controls,
 .mode-page--globe .globe-options-menu,
-.mode-page--globe .globe-legend,
-.mode-page--globe .globe-storm-panel,
-.mode-page--globe .globe-side-tools .chip-btn,
 .mode-page--globe .globe-options-trigger,
 .mode-page--globe .globe-options-chip,
-.mode-page--globe .globe-quiet-badge,
 .mode-page--globe .globe-mini-legend span {
   background: var(--glass-strong, rgba(8, 12, 24, 0.78)) !important;
   border: 1px solid var(--border) !important;
@@ -383,13 +352,11 @@
 }
 
 /* Kill hard pure-black page fills that fought the theme */
-.mode-page.globe-mission,
 .mode-page--globe {
   background: var(--app-fallback-bg) !important;
 }
 
 /* Alias legacy page roots when they also carry mode-page */
-.radar-page.mode-page,
 .globe-page.mode-page,
 .chaser-page.mode-page,
 .sg-page.mode-page {
@@ -447,27 +414,12 @@
     max-width: min(38vw, 10rem);
   }
 
-  .mode-page-nav .icon-chip {
-    width: 2rem;
-    height: 2rem;
-  }
-
   .mode-page-back {
     min-height: 2rem;
     height: 2rem;
   }
 
   /* Hide text labels on very small if overflow */
-  .mode-page-actions .unit-toggle {
-    transform: scale(0.92);
-    transform-origin: right center;
-  }
-}
-
-@media (max-width: 420px) {
-  .mode-page-nav .hide-xs {
-    display: none;
-  }
 }
 
 /* Reduce motion */

@@ -3,38 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Solara Support</title>
-    <style>
-      body {
-        font-family: system-ui, sans-serif;
-        max-width: 40rem;
-        margin: 2rem auto;
-        padding: 0 1.25rem 3rem;
-        line-height: 1.55;
-        color: #0f172a;
-      }
-    </style>
+    <title>Solara support | Solara</title>
+    <meta name="description" content="Help with the Solara weather app: location, saved places, alerts, radar, sky effects, widgets, units, language and accounts." />
+    <link rel="canonical" href="https://solaraweather.com/support" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Solara" />
+    <meta property="og:title" content="Solara support" />
+    <meta property="og:description" content="Help with the Solara weather app: location, saved places, alerts, radar, sky effects, widgets, units, language and accounts." />
+    <meta property="og:url" content="https://solaraweather.com/support" />
+    <meta name="theme-color" content="#070b14" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/site.css" />
+    
   </head>
   <body>
-    <h1>Solara Support</h1>
-    <p>
+    <header class="site-head">
+      <a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="34" height="34" />Solara</a>
+      <nav class="site-nav" aria-label="Site"><a href="/">Open app</a><a href="/guides/">Guides</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+    </header>
+    <main>
+      
+      <h1>Support</h1>
+      <p class="lead">Answers to the most common questions about Solara on the web, iPhone and Android.</p>
+      <div class="card" id="contact">
+        <p>
       Thanks for using Solara Weather at
       <a href="https://solaraweather.com">solaraweather.com</a>.
       For help with the app, account access, or App Store issues, email
       <a href="mailto:yellowknife1989@gmail.com">yellowknife1989@gmail.com</a>.
     </p>
-    <ul>
-      <li>Location not working — check iOS Settings → Solara → Location</li>
-      <li>Alerts — US: National Weather Service; Canada: Environment Canada</li>
-      <li>Radar — requires network access to RainViewer / ECCC / NEXRAD tiles</li>
-      <li>Accounts — favorites sync when signed in; use Account → Change password while signed in</li>
-      <li>Forgot password — Sign in → Forgot password, or /reset-password (needs email delivery configured on the server)</li>
-      <li>Language — Settings → Language (English / Français Canada)</li>
-      <li>Pro preview — Settings → Plan → Preview Pro is a local demo only (no payment, no cloud Pro account)</li>
-      <li>Stargaze / Radar / Earth — on phone, use the modes row under Today or Settings → Explore</li>
-      <li>Widget empty — open Solara once with weather loaded, then add the Home Screen widget</li>
-      <li>Home modules — Settings → More → Home modules (dress, videos, chat, planning tools)</li>
-    </ul>
-    <p><a href="/privacy.html">Privacy Policy</a></p>
+      </div>
+
+      <h2>Location</h2>
+      <p><strong>The app shows the wrong place.</strong> Tap the place name at the top of Today and choose <em>My Location</em>. Turn on <em>Follow</em> to have Solara update automatically as you move.</p>
+      <p><strong>Location doesn’t work on iPhone.</strong> Open the iPhone Settings app → Solara → Location, and choose “While Using the App”. On the web, allow location when your browser asks.</p>
+
+      <h2>Saved places and home</h2>
+      <p>Search for a place and tap the star to save it. Your saved places are in the sheet that opens when you tap the place name on Today. To make one your home — used for home alerts and the iPhone widget — open that sheet and choose <em>Set as home</em>.</p>
+
+      <h2>Severe weather alerts</h2>
+      <p>Alerts come from Environment and Climate Change Canada in Canada and the National Weather Service in the US. Turn notifications on in <em>Explore → Settings → Severe weather alerts</em>. <em>Quiet overnight</em> holds non-urgent notifications at night, and <em>Send a test notification</em> checks that they reach your device.</p>
+
+      <h2>Radar</h2>
+      <p>Open the Radar tab and press play. The first play loads the whole loop, which takes a few seconds on a slow connection. The layers button switches radar sources and adds warnings, storm tracks, fire hotspots and Doppler velocity. A blank map usually means your network is blocking the radar map servers.</p>
+
+      <h2>Sky effects</h2>
+      <p>Frost on the screen edges, raindrops on the glass, heat shimmer, the horizon, northern lights and New Year’s fireworks appear only when the weather or the date fits. To turn them off, open <em>Explore → Extras → Feel → Sky effects</em>.</p>
+
+      <h2>Widgets (iPhone)</h2>
+      <p>Touch and hold your Home Screen, tap +, and search for Solara. If a widget is empty, open the app once with the weather loaded so it can save a fresh forecast for the widget.</p>
+
+      <h2>Units and language</h2>
+      <p>Switch between °C and °F, and between English and French, in <em>Explore → Settings</em>.</p>
+
+      <h2>Accounts</h2>
+      <p>An account is optional. Signing in syncs your saved places and settings between devices. Sign in, sync or sign out in <em>Explore → Settings</em>. If you forgot your password, choose <em>Forgot password</em> on the sign-in screen.</p>
+
+      <h2>Learn more</h2>
+      <p>Read the <a href="/guides/">weather guides</a>, the <a href="/about">About page</a> or the <a href="/privacy">privacy policy</a>.</p>
+    </main>
+    <footer class="site-foot">
+      <nav aria-label="Footer"><a href="/">Solara app</a><a href="/guides/">Weather guides</a><a href="/live-radar">Live radar</a><a href="/hurricane-tracker">Hurricane tracker</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+      <div>Solara is made by an independent developer in Saskatchewan. Forecasts are guidance — always follow official warnings from Environment Canada or the US National Weather Service.</div>
+    </footer>
   </body>
 </html>
