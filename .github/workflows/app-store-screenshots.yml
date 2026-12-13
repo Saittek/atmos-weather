@@ -1,4 +1,5 @@
 # Makes App Store screenshots of the live app and saves them on the branch "app-store-screenshots".
+# (Ads are blocked in the shots: the iPhone and iPad app shows none.)
 # Runs when this file or the script changes, or by hand (Actions → App Store screenshots → Run workflow).
 name: App Store screenshots
 on:
