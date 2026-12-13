@@ -29,7 +29,8 @@ if (typeof window !== 'undefined') {
     { passive: true },
   )
   // AdSense after first paint — huge win on mid-range phones
-  if (import.meta.env.PROD) loadAdSenseDeferred()
+  // The website is ad-supported; the iPhone/Android app shows no ads (AdSense isn't allowed inside apps).
+  if (import.meta.env.PROD && !isNativeApp()) loadAdSenseDeferred()
 }
 
 void initNativeShell()
