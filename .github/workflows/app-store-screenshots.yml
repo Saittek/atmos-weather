@@ -1,0 +1,28 @@
+# Makes App Store screenshots of the live app and saves them on the branch "app-store-screenshots".
+# Runs when this file or the script changes, or by hand (Actions → App Store screenshots → Run workflow).
+name: App Store screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/app-store-screenshots.yml', 'scripts/app-store-screenshots.mjs']
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node scripts/app-store-screenshots.mjs
+      - name: Save to the app-store-screenshots branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan app-store-screenshots
+          git rm -rq --cached . 
+          git add app-store/screenshots
+          git commit -qm "App Store screenshots"
+          git push -f origin app-store-screenshots
