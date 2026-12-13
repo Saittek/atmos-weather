@@ -1,15 +1,13 @@
 # Codemagic — Solara iOS → TestFlight → App Store
-# Bundle ID: com.solara.weather
+# Bundle ID: com.solara.weather (+ widget com.solara.weather.widget)
 # Integration name: Solara
 #
-# Signing strategy:
-# - Generate a private key on the build Mac each run
-# - If Apple already has max Distribution certs (and we have no key for them),
-#   delete those Distribution certs via API, then create a new one with our key
-# - Create/fetch App Store provisioning profile for com.solara.weather
-#
-# Note: Deleting Distribution certs only affects NEW uploads, not apps already
-# on the store. Safe for teams that only ship via this Codemagic pipeline.
+# Signing: Codemagic's stored App Store certificate and profiles (see ios_signing below).
+# Builds never create or delete Apple Distribution certificates. The old script made a new key
+# every build and, when Apple's certificate limit was reached, deleted EVERY Distribution
+# certificate on the account, which revoked the certificate other apps (Grader Ledger) sign with.
+# To renew: generate a certificate in Codemagic (Code signing identities → iOS certificates),
+# point the App Store profiles at it on developer.apple.com, then Fetch profiles in Codemagic.
 
 workflows:
   ios-testflight:
@@ -39,6 +37,14 @@ workflows:
         # WidgetKit extension (Home Screen → Add Widget)
         BUNDLE_ID_WIDGET: com.solara.weather.widget
         VITE_API_BASE: https://solaraweather.com
+      # Signing: the App Store certificate (with its private key) and the App Store profiles for
+      # com.solara.weather and com.solara.weather.widget are kept in Codemagic (Team settings →
+      # codemagic.yaml settings → Code signing identities). The same Apple Distribution certificate
+      # is shared with the other apps on this Apple account. Builds never create or delete
+      # certificates: deleting them used to revoke the certificate the other apps sign with.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.solara.weather
       node: v22.14.0
       xcode: latest
       cocoapods: default
@@ -103,261 +109,6 @@ workflows:
             exit "$SPM_STATUS"
           fi
           echo "SPM resolve OK"
-
-      - name: Set up keychain
-        script: keychain initialize
-
-      - name: Automatic code signing
-        script: |
-          set -euo pipefail
-          KEY_FILE="$CM_BUILD_DIR/ios_distribution.key.pem"
-
-          # Preferred: a saved key (Codemagic secret CERTIFICATE_PRIVATE_KEY) that matches an
-          # Apple Distribution certificate made once on developer.apple.com. Every build then
-          # reuses that certificate: nothing gets revoked or created.
-          SAVED_KEY=0
-          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
-            echo "Using saved Distribution private key (CERTIFICATE_PRIVATE_KEY)"
-            printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$KEY_FILE"
-            SAVED_KEY=1
-          else
-            echo "Generating Distribution private key (no CERTIFICATE_PRIVATE_KEY saved)..."
-            openssl genrsa -out "$KEY_FILE" 2048
-          fi
-          openssl rsa -in "$KEY_FILE" -check -noout
-          echo "Private key OK"
-
-          delete_distribution_certs() {
-            echo "Listing Apple Distribution certificates..."
-            python3 << 'PY'
-          import json, subprocess, sys
-
-          def run(cmd):
-              # stdout only: Python deprecation warnings on stderr used to break the JSON parse
-              try:
-                  return subprocess.check_output(cmd, stderr=subprocess.PIPE, text=True)
-              except subprocess.CalledProcessError as e:
-                  print((e.stderr or "") + (e.output or "") or str(e), file=sys.stderr)
-                  return None
-
-          raw = run(["app-store-connect", "certificates", "list", "--json"])
-          if not raw:
-              raw = run(["app-store-connect", "certificates", "list", "--type", "IOS_DISTRIBUTION", "--json"])
-          if not raw:
-              print("Could not list certificates as JSON", file=sys.stderr)
-              sys.exit(2)
-
-          print("Raw list (truncated):", raw[:1500])
-          try:
-              data = json.loads(raw)
-          except json.JSONDecodeError:
-              start = raw.find("[") if raw.find("[") != -1 else raw.find("{")
-              try:
-                  data = json.loads(raw[start:]) if start != -1 else None
-              except json.JSONDecodeError:
-                  data = None
-              if data is None:
-                  print("Certificate list was not JSON; not deleting anything", file=sys.stderr)
-                  sys.exit(2)
-
-          ids = []
-
-          def walk(o):
-              if isinstance(o, dict):
-                  cid = o.get("id")
-                  attrs = o.get("attributes") or {}
-                  ctype = str(
-                      attrs.get("certificateType")
-                      or o.get("certificateType")
-                      or o.get("type")
-                      or ""
-                  ).upper()
-                  # Match distribution certs only
-                  if cid and (
-                      "DISTRIBUTION" in ctype
-                      or ctype in ("", "CERTIFICATES")
-                      or o.get("type") == "certificates"
-                  ):
-                      # If type is certificates resource, check attributes
-                      if o.get("type") == "certificates" or "DISTRIBUTION" in ctype:
-                          if "DEVELOPMENT" not in ctype:
-                              if "DISTRIBUTION" in ctype or o.get("type") == "certificates":
-                                  # Prefer explicit DISTRIBUTION; for bare certificate resources include if attr says so
-                                  if "DISTRIBUTION" in ctype or (
-                                      o.get("type") == "certificates"
-                                      and "DEVELOPMENT" not in str(attrs).upper()
-                                      and "DISTRIBUTION" in str(attrs).upper()
-                                  ):
-                                      ids.append(cid)
-                  for v in o.values():
-                      walk(v)
-              elif isinstance(o, list):
-                  for i in o:
-                      walk(i)
-
-          walk(data)
-
-          # Deduplicate preserving order
-          seen = set()
-          uniq = []
-          for i in ids:
-              if i not in seen:
-                  seen.add(i)
-                  uniq.append(i)
-
-          # If walk found nothing but list is array of cert objects with id only
-          if not uniq and isinstance(data, list):
-              for item in data:
-                  if isinstance(item, dict) and item.get("id"):
-                      uniq.append(item["id"])
-
-          print(f"Distribution cert ids to delete: {uniq}")
-          if not uniq:
-              sys.exit(3)
-
-          failed = 0
-          for cid in uniq:
-              print(f"Deleting certificate {cid} ...")
-              r = subprocess.call(["app-store-connect", "certificates", "delete", cid])
-              if r != 0:
-                  print(f"Delete failed for {cid} (exit {r})")
-                  failed += 1
-          sys.exit(0 if failed < len(uniq) else 4)
-          PY
-          }
-
-          # Drop stale App Store profiles so --create picks up current App ID capabilities
-          # (App Groups, etc.). Avoids archive failing on outdated profile entitlements.
-          delete_app_store_profiles() {
-            local BID="$1"
-            echo "Deleting existing IOS_APP_STORE profiles for $BID (if any)..."
-            python3 - "$BID" << 'PY' || true
-          import json, subprocess, sys
-          bid = sys.argv[1]
-          def run(cmd):
-              try:
-                  return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True)
-              except subprocess.CalledProcessError as e:
-                  print(e.output or str(e), file=sys.stderr)
-                  return None
-          raw = run(["app-store-connect", "profiles", "list", "--json"]) or run(
-              ["app-store-connect", "profiles", "list", "--type", "IOS_APP_STORE", "--json"]
-          )
-          if not raw:
-              print("Could not list profiles; skipping delete")
-              sys.exit(0)
-          try:
-              data = json.loads(raw)
-          except json.JSONDecodeError:
-              print("profiles list not JSON; skip")
-              sys.exit(0)
-          ids = []
-          def walk(o):
-              if isinstance(o, dict):
-                  attrs = o.get("attributes") or {}
-                  name = str(attrs.get("name") or o.get("name") or "")
-                  ptype = str(attrs.get("profileType") or attrs.get("type") or "").upper()
-                  cid = o.get("id")
-                  blob = json.dumps(o).upper()
-                  if cid and ("APP_STORE" in ptype or "APP_STORE" in blob or "IOS_APP_STORE" in blob):
-                      if bid.upper() in blob or bid.replace(".", "").upper() in blob or True:
-                          # Prefer profiles that mention the bundle id in the payload
-                          if bid in json.dumps(o) or "APP_STORE" in ptype or "IOS_APP_STORE" in ptype:
-                              if bid in json.dumps(o):
-                                  ids.append(cid)
-                  for v in o.values():
-                      walk(v)
-              elif isinstance(o, list):
-                  for i in o:
-                      walk(i)
-          walk(data)
-          seen = []
-          for i in ids:
-              if i not in seen:
-                  seen.append(i)
-          print(f"Profile ids to delete for {bid}: {seen}")
-          for cid in seen:
-              print(f"  delete profile {cid}")
-              subprocess.call(["app-store-connect", "profiles", "delete", cid])
-          PY
-          }
-
-          fetch_files() {
-            local BID="$1"
-            delete_app_store_profiles "$BID"
-            echo "Fetching/creating signing files for $BID ..."
-            app-store-connect fetch-signing-files "$BID" \
-              --type IOS_APP_STORE \
-              --create \
-              --certificate-key="@file:$KEY_FILE"
-          }
-
-          is_apple_5xx() { echo "$1" | grep -qE 'returned 5[0-9][0-9]'; }
-
-          explain_create_refused() {
-            if echo "$1" | grep -q "parameter 'permissions'"; then
-              echo ""
-              echo "Apple refused to let the API key create a Distribution certificate."
-              echo "Fix: make one Apple Distribution certificate on developer.apple.com from the"
-              echo "saved key's CSR, then add the key to Codemagic as CERTIFICATE_PRIVATE_KEY."
-              echo "See docs/IOS_SIGNING.md"
-            fi
-          }
-
-          fetch_with_retry() {
-            local BID="$1" attempt OUT STATUS DEL
-            for attempt in 1 2 3 4; do
-              set +e
-              OUT=$(fetch_files "$BID" 2>&1)
-              STATUS=$?
-              set -e
-              echo "$OUT"
-              [ $STATUS -eq 0 ] && return 0
-
-              if is_apple_5xx "$OUT"; then
-                echo "Apple's API returned a server error (attempt $attempt/4) - waiting, then retrying..."
-                sleep $((attempt * 30))
-                continue
-              fi
-
-              # With a saved key, never revoke certificates: the matching one must be used as-is.
-              if [ "$SAVED_KEY" = "1" ]; then
-                echo "Signing failed with the saved key. Check that the Apple Distribution certificate"
-                echo "made from this key still exists on developer.apple.com (Certificates)."
-                explain_create_refused "$OUT"
-                return $STATUS
-              fi
-
-              if [ "$attempt" = "1" ] && echo "$OUT" | grep -qiE 'already have|maximum|limit'; then
-                echo "Distribution certificate slots full - deleting existing Distribution certs..."
-                set +e
-                DEL=$(delete_distribution_certs 2>&1)
-                set -e
-                echo "$DEL"
-                continue
-              fi
-              explain_create_refused "$OUT"
-              return $STATUS
-            done
-            echo "Apple's API kept failing - try the build again in a little while."
-            return 1
-          }
-
-          fetch_with_retry "$BUNDLE_ID"
-          # Home Screen WidgetKit extension (must exist in Apple Developer portal)
-          if [ -n "${BUNDLE_ID_WIDGET:-}" ]; then
-            fetch_with_retry "$BUNDLE_ID_WIDGET" || {
-              echo "WARNING: Could not fetch signing for widget $BUNDLE_ID_WIDGET"
-              echo "Create App ID com.solara.weather.widget + App Group group.com.solara.weather"
-              echo "See docs/IOS_WIDGET.md"
-              exit 1
-            }
-          fi
-
-          echo "Signing files ready"
-
-      - name: Add certificates to keychain
-        script: keychain add-certificates
 
       - name: Apply signing to Xcode project
         script: |
@@ -572,6 +323,14 @@ workflows:
         BUNDLE_ID: com.solara.weather
         BUNDLE_ID_WIDGET: com.solara.weather.widget
         VITE_API_BASE: https://solaraweather.com
+      # Signing: the App Store certificate (with its private key) and the App Store profiles for
+      # com.solara.weather and com.solara.weather.widget are kept in Codemagic (Team settings →
+      # codemagic.yaml settings → Code signing identities). The same Apple Distribution certificate
+      # is shared with the other apps on this Apple account. Builds never create or delete
+      # certificates: deleting them used to revoke the certificate the other apps sign with.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.solara.weather
       node: v22.14.0
       xcode: latest
       cocoapods: default
@@ -588,45 +347,6 @@ workflows:
           node scripts/fix-ios-spm-paths.mjs
           cd ios/App
           xcodebuild -resolvePackageDependencies -project App.xcodeproj -scheme App
-      - name: Set up keychain
-        script: keychain initialize
-      - name: Automatic code signing
-        script: |
-          set -euo pipefail
-          KEY_FILE="$CM_BUILD_DIR/ios_distribution.key.pem"
-          openssl genrsa -out "$KEY_FILE" 2048
-          fetch_bid() {
-            app-store-connect fetch-signing-files "$1" --type IOS_APP_STORE --create --certificate-key="@file:$KEY_FILE"
-          }
-          set +e
-          OUT=$(fetch_bid "$BUNDLE_ID" 2>&1)
-          STATUS=$?
-          set -e
-          echo "$OUT"
-          if [ $STATUS -ne 0 ]; then
-            python3 - <<'PY' || true
-          import json, subprocess, sys
-          raw = subprocess.check_output(["app-store-connect", "certificates", "list", "--json"], text=True)
-          data = json.loads(raw)
-          ids = []
-          def walk(o):
-            if isinstance(o, dict):
-              if o.get("id") and ("DISTRIBUTION" in str(o).upper()):
-                if o.get("type") == "certificates" or "certificateType" in str(o.get("attributes", {})):
-                  ids.append(o["id"])
-              for v in o.values(): walk(v)
-            elif isinstance(o, list):
-              for i in o: walk(i)
-          walk(data)
-          for i in dict.fromkeys(ids):
-            print("delete", i)
-            subprocess.call(["app-store-connect", "certificates", "delete", i])
-          PY
-            fetch_bid "$BUNDLE_ID"
-          fi
-          fetch_bid "$BUNDLE_ID_WIDGET"
-      - name: Add certificates to keychain
-        script: keychain add-certificates
       - name: Apply signing to Xcode project
         script: xcode-project use-profiles
       - name: Increment iOS build number

@@ -1,15 +1,24 @@
 # iOS signing for Codemagic
 
-Codemagic signs with one Apple Distribution certificate that is made once and reused.
+Solara signs with Codemagic's stored signing files (`ios_signing` in `codemagic.yaml`):
 
-1. Make a private key and a certificate request (CSR):
-   `openssl genrsa -out key.pem 2048`
-   `openssl req -new -key key.pem -out request.certSigningRequest -subj "/CN=Solara Distribution/C=CA"`
-2. developer.apple.com → Certificates → + → **Apple Distribution** → upload the CSR → download (no need to install).
-3. Codemagic → this app → Environment variables: add `CERTIFICATE_PRIVATE_KEY`, paste the whole contents of
-   `key.pem` (including the BEGIN/END lines), mark it **Secret**, and add it to the workflow's group
-   (or the app's variables).
-4. Start a build. The signing step finds the certificate that matches the key and makes the
-   App Store profiles for `com.solara.weather` and `com.solara.weather.widget`.
+- **Certificate:** one Apple Distribution certificate kept in Codemagic with its private key
+  (Team settings → codemagic.yaml settings → Code signing identities → iOS certificates).
+  It is shared with the other apps on this Apple account (Grader Ledger). A Distribution
+  certificate isn't tied to one app.
+- **Profiles:** App Store profiles for `com.solara.weather` and `com.solara.weather.widget`,
+  made on developer.apple.com with that certificate, then added in Codemagic
+  (iOS provisioning profiles → Fetch profiles).
 
-With `CERTIFICATE_PRIVATE_KEY` set, builds never revoke or create certificates.
+Builds never create or delete certificates. The old signing script made a new key every build
+and, once Apple's certificate limit was reached, deleted every Apple Distribution certificate on
+the account. That revoked the certificate Grader Ledger signs with and broke its builds.
+
+## Renewing (once a year, or if a certificate is revoked)
+
+1. Codemagic → Code signing identities → iOS certificates → **Generate certificate**
+   (Apple Distribution, using an App Store Connect API key). Delete the dead one.
+2. developer.apple.com → Profiles: edit each App Store profile (Solara, Solara widget,
+   Grader Ledger) → choose the new certificate → Save.
+3. Codemagic → iOS provisioning profiles → **Fetch profiles** → add the updated ones and
+   delete the old ones for the same bundle IDs.
