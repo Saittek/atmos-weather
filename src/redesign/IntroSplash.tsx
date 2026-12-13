@@ -25,7 +25,7 @@ function shouldPlay(): boolean {
 
 /**
  * Launch animation: twilight sky, the sun rises over the hills, the moon slides
- * across it, the corona bursts with a diamond-ring flash, "Solara" fades in,
+ * across it, the corona bursts with a diamond-ring flash, "Solara Weather" fades in,
  * then everything dissolves into the app. The weather loads underneath while it
  * plays; if it isn't in yet, the finished logo holds (with a small status line)
  * until it is. Tap anywhere to skip.
@@ -139,9 +139,9 @@ export function IntroSplash() {
       )}
 
       <div className="intro-word">
-        {'Solara'.split('').map((ch, i) => (
-          <span key={i} style={{ animationDelay: `${1.75 + i * 0.06}s` }}>
-            {ch}
+        {'Solara Weather'.split('').map((ch, i) => (
+          <span key={i} style={{ animationDelay: `${1.75 + i * 0.05}s` }}>
+            {ch === ' ' ? '\u00a0' : ch}
           </span>
         ))}
       </div>

@@ -52,7 +52,7 @@
 
 .intro-word {
   position: absolute; left: 0; right: 0; top: calc(38% + min(26vw, 23vh, 150px) + 44px);
-  text-align: center; font-size: clamp(38px, 11vw, 64px); font-weight: 700; letter-spacing: -0.03em;
+  text-align: center; font-size: clamp(30px, 8.5vw, 60px); white-space: nowrap; font-weight: 700; letter-spacing: -0.03em;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
 }
 .intro-word span { display: inline-block; opacity: 0; transform: translateY(14px); filter: blur(6px); animation: intro-letter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
