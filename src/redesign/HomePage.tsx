@@ -834,6 +834,12 @@ export function HomePage() {
               </label>
             </section>
 
+            {weather && (
+              <div className="sx-mob sx-conds-wrap">
+                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
+              </div>
+            )}
+
             {moment && momentHidden !== moment.key && (
               <MomentCard
                 moment={moment}
@@ -847,12 +853,6 @@ export function HomePage() {
             )}
 
             {weather && <SmartCards w={weather} units={units} data={smart} onOpen={(s) => void openExtra(s)} />}
-
-            {weather && (
-              <div className="sx-mob sx-conds-wrap">
-                <ConditionsTiles w={weather} units={units} aqi={view.aqi} className="sx-conds" />
-              </div>
-            )}
 
             <section className="sx-card sx-glass sx-days" aria-label={`${view.days.length}-day forecast`}>
               <div className="sx-days-head">
