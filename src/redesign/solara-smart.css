@@ -154,3 +154,16 @@
 .sx-about ul a:hover { text-decoration: underline; }
 .sx-about .sx-legal { justify-content: flex-start; margin: 16px 0 0; }
 @media (min-width: 1024px) { .sx-about { max-width: 760px; width: 100%; align-self: center; } }
+
+/* Delete account (Explore → Settings) */
+.sx-row.is-danger .sx-row-main { color: #ff9b9b; }
+.sx-delete { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; padding: 14px; border-radius: 16px; background: rgba(255, 80, 80, 0.1); border: 1px solid rgba(255, 120, 120, 0.35); }
+.sx-delete strong { font-size: 15px; }
+.sx-delete p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--sx-muted, rgba(255, 255, 255, 0.75)); }
+.sx-delete label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.sx-delete input { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 16px; }
+.sx-delete-err { color: #ffb3b3 !important; }
+.sx-delete-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.sx-delete-actions button { min-height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; background: rgba(255, 255, 255, 0.12); color: #fff; }
+.sx-delete-actions .is-danger { background: #e5484d; }
+.sx-delete-actions button:disabled { opacity: 0.6; }

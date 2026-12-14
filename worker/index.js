@@ -1281,6 +1281,40 @@ export default {
         return json({ ok: true, message: 'Password updated' })
       }
 
+      // ── delete account (signed-in, password confirmed) — App Store guideline 5.1.1(v) ──
+      // Removes the account and everything tied to it. Existing sign-in tokens stop working
+      // because requireUser() can no longer find the user.
+      if (path === '/api/auth/delete-account' && method === 'POST') {
+        const limited = rateLimitAuth(request, 'delete-account', 8, 60 * 60 * 1000)
+        if (limited) return limited
+        const auth = await requireUser(request, env)
+        if (auth.error) return auth.error
+        const body = await request.json().catch(() => ({}))
+        const password = body?.password
+        if (typeof password !== 'string' || !password) {
+          return err('Enter your password to delete your account')
+        }
+        const ok = await verifyPassword(password, auth.user.password_hash)
+        if (!ok) return err('Password is incorrect', 401)
+        const id = auth.user.id
+        // Linked rows first; each on its own so a table missing on an older database can't block deletion
+        for (const sql of [
+          'DELETE FROM push_subscriptions WHERE user_id = ?',
+          'DELETE FROM device_tokens WHERE user_id = ?',
+          'DELETE FROM push_sent WHERE user_id = ?',
+          'DELETE FROM password_resets WHERE user_id = ?',
+          'DELETE FROM chat_messages WHERE user_id = ?',
+        ]) {
+          try {
+            await env.DB.prepare(sql).bind(id).run()
+          } catch (e) {
+            console.warn('delete-account cleanup', sql, e?.message || e)
+          }
+        }
+        await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run()
+        return json({ ok: true, message: 'Account deleted' })
+      }
+
       // ── forgot password (always generic response — no account enumeration) ──
       if (path === '/api/auth/forgot-password' && method === 'POST') {
         const limited = rateLimitAuth(request, 'forgot-password', 6, 60 * 60 * 1000)

@@ -10,7 +10,11 @@ type W = ReturnType<typeof useWeather>
 /** Settings on the Explore tab: units, language, severe-weather alerts and account / sync */
 export function SettingsCard({ w }: { w: W }) {
   const { locale, setLocale } = useI18n()
-  const { user, logout, loading } = useAuth()
+  const { user, logout, loading, deleteAccount } = useAuth()
+  const [deleting, setDeleting] = useState(false)
+  const [delPassword, setDelPassword] = useState('')
+  const [delError, setDelError] = useState<string | null>(null)
+  const [delBusy, setDelBusy] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -119,6 +123,68 @@ export function SettingsCard({ w }: { w: W }) {
           <button type="button" className="sx-row" onClick={() => void logout()}>
             <span className="sx-row-main">Sign out</span>
           </button>
+          {!deleting ? (
+            <button
+              type="button"
+              className="sx-row is-danger"
+              onClick={() => {
+                setDeleting(true)
+                setDelError(null)
+                setDelPassword('')
+              }}
+            >
+              <span className="sx-row-main">Delete account</span>
+            </button>
+          ) : (
+            <form
+              className="sx-delete"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setDelBusy(true)
+                setDelError(null)
+                try {
+                  await deleteAccount(delPassword)
+                  setDeleting(false)
+                  setDelPassword('')
+                  flash('Your account was deleted. Saved places on this device were kept.')
+                } catch (err) {
+                  setDelError(err instanceof Error ? err.message : 'Could not delete the account')
+                } finally {
+                  setDelBusy(false)
+                }
+              }}
+            >
+              <strong>Delete your Solara account?</strong>
+              <p>
+                This permanently deletes your account and everything stored with it: your synced saved places and
+                settings and your alert registrations. It can’t be undone. Saved places on this device stay, and you
+                can keep using Solara without an account.
+              </p>
+              <label>
+                <span>Enter your password to confirm</span>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={delPassword}
+                  onChange={(e) => setDelPassword(e.target.value)}
+                  required
+                />
+              </label>
+              {delError && (
+                <p className="sx-delete-err" role="alert">
+                  {delError}
+                </p>
+              )}
+              <div className="sx-delete-actions">
+                <button type="button" onClick={() => setDeleting(false)} disabled={delBusy}>
+                  Cancel
+                </button>
+                <button type="submit" className="is-danger" disabled={delBusy || !delPassword}>
+                  {delBusy ? 'Deleting…' : 'Delete account'}
+                </button>
+              </div>
+            </form>
+          )}
         </>
       ) : (
         <button type="button" className="sx-row" onClick={() => setAuthOpen(true)}>
