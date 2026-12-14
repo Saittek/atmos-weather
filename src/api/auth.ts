@@ -224,6 +224,17 @@ export async function changePassword(
   })
 }
 
+/**
+ * Permanently delete the signed-in account and everything stored with it on the server
+ * (synced places and settings, push registrations, reset links). Needs the current password.
+ */
+export async function deleteAccount(password: string): Promise<void> {
+  await request<{ ok: boolean }>('/api/auth/delete-account', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  })
+}
+
 /** Request a reset email (always generic success — no account enumeration). */
 export async function forgotPassword(email: string): Promise<{ ok: boolean; message: string }> {
   return request<{ ok: boolean; message: string }>('/api/auth/forgot-password', {

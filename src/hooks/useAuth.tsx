@@ -8,12 +8,14 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  deleteAccount as apiDeleteAccount,
   fetchMe,
   getCachedSession,
   getToken,
   login as apiLogin,
   logout as apiLogout,
   register as apiRegister,
+  setRememberedEmail,
   type AuthUser,
   type CloudPrefs,
 } from '../api/auth'
@@ -28,6 +30,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<CloudPrefs>
   register: (email: string, password: string, name: string) => Promise<CloudPrefs>
   logout: () => void
+  /** Permanently delete the account (password required), then sign out */
+  deleteAccount: (password: string) => Promise<void>
   clearError: () => void
   setCloudData: (data: CloudPrefs | null) => void
 }
@@ -121,6 +125,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRestoring(false)
   }, [])
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await apiDeleteAccount(password)
+      setRememberedEmail(null)
+      logout()
+    },
+    [logout],
+  )
+
   const value = useMemo(
     () => ({
       user,
@@ -131,10 +144,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      deleteAccount,
       clearError: () => setError(null),
       setCloudData,
     }),
-    [user, cloudData, loading, restoring, error, login, register, logout],
+    [user, cloudData, loading, restoring, error, login, register, logout, deleteAccount],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
