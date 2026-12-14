@@ -28,6 +28,7 @@ import { ConditionsTiles, DesktopHome, HourList } from './DesktopHome'
 import { SmartCards, useSmartData, type ExtraSheet } from './SmartCards'
 import { SiteAbout } from './SiteAbout'
 import { Horizon, seasonFor } from './special/Horizon'
+import { useUrban } from './special/urban'
 import { Frost, GlassDrops } from './special/Feel'
 import { MomentCard, dismissMoment, useMoment } from './special/Moments'
 import { goldenHourNote, localParts, newYearNote, seasonEventToday, sunPhaseAt } from './special/sunPhase'
@@ -567,6 +568,7 @@ export function HomePage() {
   const smart = useSmartData(weather ?? null, location ?? null, units)
   const auroraLevel: 'none' | 'faint' | 'bright' =
     !effectsOn || !smart.aurora ? 'none' : smart.aurora.level === 'great' || smart.aurora.level === 'good' ? 'bright' : smart.aurora.level === 'possible' ? 'faint' : 'none'
+  const urban = useUrban(location)
   const moment = useMoment(weather ?? null, location ?? null, (c) => `${t(c, units)}°`, (cm) => formatSnow(cm, units))
   const [momentHidden, setMomentHidden] = useState<string | null>(null)
   const extras = fx
@@ -788,7 +790,7 @@ export function HomePage() {
             )}
 
             {weather && fx.skyEffects && (
-              <Horizon lat={weather.latitude} lon={weather.longitude} season={season} phase={preview ? 'day' : phase} heat={heat} />
+              <Horizon lat={weather.latitude} lon={weather.longitude} season={season} phase={preview ? 'day' : phase} heat={heat} urban={urban} />
             )}
 
             {activeAlerts.length > 0 ? (

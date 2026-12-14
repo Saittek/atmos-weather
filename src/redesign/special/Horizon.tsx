@@ -1,6 +1,7 @@
 /**
- * A thin landscape strip under the temperature: grain elevators and fields on the Prairies and
- * Great Plains, rolling hills and trees elsewhere. Colours follow the season and the time of day.
+ * A thin landscape strip under the temperature: a city skyline in big cities, grain elevators and
+ * fields on the Prairies and Great Plains, rolling hills and trees elsewhere. Colours follow the
+ * season and the time of day; city windows light up after dark.
  */
 import { useEffect, useId, useState } from 'react'
 import { rnd } from '../scene'
@@ -115,21 +116,132 @@ function Treeline({ width }: { width: number }) {
   return <g>{trees}</g>
 }
 
+/* ---------- City skyline ---------- */
+
+interface Bldg {
+  x: number
+  w: number
+  h: number
+  roof: 'flat' | 'spire' | 'step' | 'antenna'
+}
+
+function skyline(width: number, seed: number, minH: number, maxH: number, minW: number, maxW: number, gap: number): Bldg[] {
+  const out: Bldg[] = []
+  let x = -4
+  let i = 0
+  while (x < width + 4) {
+    const w = minW + rnd(i, seed) * (maxW - minW)
+    // Taller towers cluster toward the middle-right, like a downtown core
+    const core = Math.exp(-(((x / width - 0.62) / 0.22) ** 2))
+    const h = minH + (rnd(i, seed + 1) * 0.6 + core * 0.55) * (maxH - minH)
+    const r = rnd(i, seed + 2)
+    out.push({ x, w, h: Math.min(maxH, h), roof: r < 0.12 ? 'spire' : r < 0.26 ? 'antenna' : r < 0.4 ? 'step' : 'flat' })
+    x += w + rnd(i, seed + 3) * gap
+    i++
+  }
+  return out
+}
+
+function bldgPath(b: Bldg, g = 58): string {
+  const top = g - b.h
+  const { x, w } = b
+  if (b.roof === 'spire') return `M${x} ${g}V${top}H${x + w * 0.35}L${x + w / 2} ${top - 7}L${x + w * 0.65} ${top}H${x + w}V${g}Z`
+  if (b.roof === 'step') return `M${x} ${g}V${top + 3}H${x + w * 0.2}V${top}H${x + w * 0.8}V${top + 3}H${x + w}V${g}Z`
+  if (b.roof === 'antenna') return `M${x} ${g}V${top}H${x + w * 0.48}V${top - 6}H${x + w * 0.52}V${top}H${x + w}V${g}Z`
+  return `M${x} ${g}V${top}H${x + w}V${g}Z`
+}
+
+function City({ width, phase, season, tropical }: { width: number; phase: SunPhase; season: Season; tropical: boolean }) {
+  const dark = phase === 'night' || phase === 'dusk'
+  const dawn = phase === 'dawn'
+  const back = skyline(width, 51, 18, 50, 9, 20, 2)
+  const front = skyline(width, 71, 10, 40, 10, 22, 5)
+  const tallest = [...front].sort((a, b) => b.h - a.h).slice(0, 2)
+  const windows: { x: number; y: number; lit: boolean; tw: boolean }[] = []
+  front.forEach((b, bi) => {
+    const cols = Math.max(1, Math.floor((b.w - 3) / 4))
+    const rows = Math.max(1, Math.floor((b.h - 5) / 4.6))
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const k = bi * 997 + r * 31 + c
+        const on = rnd(k, 81) < (dark ? 0.42 : dawn ? 0.22 : 0.0)
+        windows.push({ x: b.x + 2 + c * 4, y: 58 - b.h + 4 + r * 4.6, lit: on, tw: on && rnd(k, 82) < 0.04 })
+      }
+  })
+  const bare = season === 'winter' || season === 'lateFall'
+  const treeCol = dark ? '#0b1222' : season === 'harvest' ? '#c98a3c' : '#3f8f5a'
+  return (
+    <g>
+      {/* far skyline, a touch lighter */}
+      <g opacity={0.5}>
+        {back.map((b, i) => (
+          <path key={i} d={bldgPath(b)} />
+        ))}
+      </g>
+      {front.map((b, i) => (
+        <path key={i} d={bldgPath(b)} />
+      ))}
+      {/* windows: glass glints by day, warm lights after dark */}
+      <g>
+        {windows.map((wd, i) =>
+          wd.lit ? (
+            <rect key={i} x={wd.x} y={wd.y} width="1.7" height="2.3" fill="#ffd98a" opacity={0.9} className={wd.tw ? 'sx-city-tw' : undefined} style={wd.tw ? { animationDelay: `${(i % 7) * 0.6}s` } : undefined} />
+          ) : !dark && i % 3 === 0 ? (
+            <rect key={i} x={wd.x} y={wd.y} width="1.7" height="2.3" fill="rgba(200,220,255,0.18)" />
+          ) : null,
+        )}
+      </g>
+      {/* blinking aviation lights on the tallest towers at night */}
+      {dark &&
+        tallest.map((b, i) => (
+          <circle key={i} cx={b.x + b.w / 2} cy={58 - b.h - (b.roof === 'spire' ? 7 : b.roof === 'antenna' ? 6 : 0)} r="1.1" fill="#ff4d4d" className="sx-city-beacon" style={{ animationDelay: `${i * 0.7}s` }} />
+        ))}
+      {/* street trees along the front (palms where it's warm) */}
+      {Array.from({ length: Math.ceil(width / 46) }, (_, i) => {
+        const x = 18 + i * 46 + rnd(i, 91) * 10
+        return tropical ? (
+          <g key={i} stroke="#0d1424" strokeWidth="1.2" fill="none" strokeLinecap="round">
+            <path d={`M${x} 60 Q${x + 1.5} 52 ${x + 0.5} 45`} />
+            <path d={`M${x + 0.5} 45 q-5 -1 -8 3 M${x + 0.5} 45 q5 -1 8 3 M${x + 0.5} 45 q-3 -4 -7 -3 M${x + 0.5} 45 q3 -4 7 -3`} stroke="#1e5a3c" strokeWidth="1.6" />
+          </g>
+        ) : bare ? (
+          <path
+            key={i}
+            d={`M${x} 60V52 M${x} 56l-3 -3 M${x} 55l3 -3.5 M${x} 53l-2 -2.5 M${x} 52.5l2 -2`}
+            stroke={dark ? '#0b1222' : '#2a2433'}
+            strokeWidth="0.8"
+            strokeLinecap="round"
+            fill="none"
+          />
+        ) : (
+          <g key={i}>
+            <rect x={x - 0.5} y="55" width="1" height="5" fill="#2a2018" />
+            <circle cx={x} cy="53.5" r="3.2" fill={treeCol} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 export function Horizon({
   lat,
   lon,
   season,
   phase,
   heat,
+  urban = false,
 }: {
   lat: number
   lon: number
   season: Season
   phase: SunPhase
   heat: boolean
+  /** Big city (100k+ people): skyline instead of farmland */
+  urban?: boolean
 }) {
   const id = useId().replace(/:/g, '')
-  const plains = isPlains(lat, lon)
+  const plains = !urban && isPlains(lat, lon)
   // Wide screens get a wider scene instead of a zoomed-in one
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024)
   useEffect(() => {
@@ -167,21 +279,33 @@ export function Horizon({
         </defs>
         {glow && <rect x="0" y="20" width={W} height="40" fill={`url(#g${id})`} />}
         <g filter={heat ? `url(#h${id})` : undefined}>
-          {!plains && (
+          {!plains && !urban && (
             <g fill={sil} opacity={0.5}>
               <Hills width={W} />
             </g>
           )}
-          {/* Fields with furrows */}
-          <rect x="0" y="57" width={W} height="23" fill={`url(#f${id})`} />
-          <g stroke={season === 'winter' ? 'rgba(150,170,200,0.45)' : 'rgba(0,0,0,0.12)'} strokeWidth={0.6}>
-            {Array.from({ length: 6 }, (_, i) => (
-              <line key={i} x1="0" x2={W} y1={60 + i * 3.6} y2={60 + i * 3.6} />
-            ))}
-          </g>
+          {urban ? (
+            <>
+              {/* street level: snow in winter, otherwise pavement with lane markings */}
+              <rect x="0" y="57" width={W} height="23" fill={season === 'winter' ? `url(#f${id})` : '#4f586b'} />
+              <line x1="0" x2={W} y1="66" y2="66" stroke={season === 'winter' ? 'rgba(150,170,200,0.5)' : 'rgba(245,196,81,0.6)'} strokeWidth="0.8" strokeDasharray="6 5" />
+            </>
+          ) : (
+            <>
+              {/* Fields with furrows */}
+              <rect x="0" y="57" width={W} height="23" fill={`url(#f${id})`} />
+              <g stroke={season === 'winter' ? 'rgba(150,170,200,0.45)' : 'rgba(0,0,0,0.12)'} strokeWidth={0.6}>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <line key={i} x1="0" x2={W} y1={60 + i * 3.6} y2={60 + i * 3.6} />
+                ))}
+              </g>
+            </>
+          )}
           {dim > 0 && <rect x="0" y="57" width={W} height="23" fill="#050814" opacity={dim} />}
           <g fill={sil} color={sil}>
-            {plains ? (
+            {urban ? (
+              <City width={W} phase={phase} season={season} tropical={Math.abs(lat) < 32} />
+            ) : plains ? (
               <>
                 <PowerLine width={W} />
                 <Farm x={W * 0.17} />

@@ -67,6 +67,12 @@
   }
 }
 
+/* City windows and tower lights */
+.sx-city-tw { animation: sx-city-tw 5s steps(1) infinite; }
+@keyframes sx-city-tw { 0%, 60% { opacity: 0.9; } 61%, 100% { opacity: 0.1; } }
+.sx-city-beacon { animation: sx-city-beacon 1.8s ease-in-out infinite; }
+@keyframes sx-city-beacon { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+
 /* ---------- Frost on the screen edges ---------- */
 .sx-frost {
   position: fixed; inset: 0; z-index: 2; pointer-events: none;
@@ -107,7 +113,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sx-aurora i, .sx-heat, .sx-glassdrops i, .sx-sun.has-halo::after, .sx-moon.has-halo::after { animation: none !important; }
+  .sx-city-tw, .sx-city-beacon, .sx-aurora i, .sx-heat, .sx-glassdrops i, .sx-sun.has-halo::after, .sx-moon.has-halo::after { animation: none !important; }
   .sx-frost { animation: none; }
 }
 
