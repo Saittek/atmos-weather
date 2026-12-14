@@ -147,7 +147,17 @@ function Toggle({ label, help, on, onChange }: { label: string; help: string; on
   )
 }
 
-export function ExtrasBody({ scene, native }: { scene: SceneKey; native: boolean }) {
+export function ExtrasBody({
+  scene,
+  native,
+  units,
+  onUnits,
+}: {
+  scene: SceneKey
+  native: boolean
+  units: Units
+  onUnits: (u: Units) => void
+}) {
   const [x, set] = useExtras()
   const [note, setNote] = useState<string | null>(null)
   const toggleNotify = async (key: keyof Extras, v: boolean) => {
@@ -167,6 +177,17 @@ export function ExtrasBody({ scene, native }: { scene: SceneKey; native: boolean
   }
   return (
     <div className="sx-extras">
+      <p className="sx-label">Temperature</p>
+      <div className="sx-seg" role="group" aria-label="Temperature units">
+        <button type="button" aria-pressed={units === 'metric'} onClick={() => onUnits('metric')}>
+          Celsius °C
+        </button>
+        <button type="button" aria-pressed={units === 'imperial'} onClick={() => onUnits('imperial')}>
+          Fahrenheit °F
+        </button>
+      </div>
+      <p className="sx-muted sx-units-note">Wind and distances follow: km/h with °C, mph with °F.</p>
+
       <p className="sx-label">Best time to… (pick up to 4)</p>
       <div className="sx-chips">
         {ACTIVITIES.map((a) => (
@@ -178,7 +199,7 @@ export function ExtrasBody({ scene, native }: { scene: SceneKey; native: boolean
 
       <p className="sx-label">Notifications{native ? '' : ' (in the iPhone app)'}</p>
       <Toggle label="What to wear, 7 AM" help="One line each morning: the temperature and what to put on" on={x.morningNote} onChange={(v) => void toggleNotify('morningNote', v)} />
-      <Toggle label="Plug-in reminder" help="8 PM heads-up when it'll drop to −15° or colder overnight" on={x.plugAlerts} onChange={(v) => void toggleNotify('plugAlerts', v)} />
+      <Toggle label="Plug-in reminder" help={`8 PM heads-up when it'll drop to ${units === 'imperial' ? '5°F' : '−15°'} or colder overnight`} on={x.plugAlerts} onChange={(v) => void toggleNotify('plugAlerts', v)} />
       <Toggle label="Northern lights" help="When there's a good chance and the sky is clear" on={x.auroraAlerts} onChange={(v) => void toggleNotify('auroraAlerts', v)} />
       <Toggle label="Golden hour" help="20 minutes before golden hour, when the sky looks clear" on={x.goldenHour} onChange={(v) => void toggleNotify('goldenHour', v)} />
       {native && <Toggle label="Snow & rain countdown" help="Lock Screen and Dynamic Island countdown when it's about to start" on={x.liveActivity} onChange={(v) => set({ liveActivity: v })} />}
