@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { WeatherData } from '../api/types'
 import {
   convertTemp,
@@ -99,102 +100,66 @@ function MoonDisc({ phase }: { phase: number }) {
   )
 }
 
-export type TreeSeason = 'christmas' | 'winter' | 'spring' | 'summer' | 'fall'
-
-/** Season for the wind tree. December is always Christmas; seasons flip south of the equator. */
-export function treeSeason(lat: number, date = new Date()): TreeSeason {
-  const m = date.getMonth() // 0 = Jan
-  if (m === 11) return 'christmas'
-  const north = lat >= 0
-  const winter = north ? [0, 1] : [5, 6, 7]
-  const spring = north ? [2, 3, 4] : [8, 9, 10]
-  const summer = north ? [5, 6, 7] : [0, 1]
-  if (winter.includes(m)) return 'winter'
-  if (spring.includes(m)) return 'spring'
-  if (summer.includes(m)) return 'summer'
-  return 'fall'
-}
-
-const PINE = 'M62 10l-12 18h6l-9 13h7l-10 13h36l-10-13h7l-9-13h6z'
-
-function SeasonTree({ season, snowGround }: { season: TreeSeason; snowGround: boolean }) {
-  const ground = snowGround ? '#EEF3FA' : season === 'fall' ? '#A0673A' : '#3F8F5A'
-  if (season === 'christmas' || season === 'winter') {
-    return (
-      <>
-        <ellipse cx="60" cy="61" rx="34" ry="3" fill={ground} />
-        <rect x="60" y="53" width="4" height="8" rx="1" fill="#8A5A3B" />
-        <g className="dk-sway-target">
-          <path d={PINE} fill={season === 'christmas' ? '#2F9E6B' : '#2E7D5B'} />
-          {season === 'winter' && (
-            <g fill="#F4F8FF">
-              <path d="M62 10l-5 7.5h10z" />
-              <path d="M50 28h24l-3 3h-18z" opacity="0.95" />
-              <path d="M47 41h30l-3 3h-24z" opacity="0.95" />
-              <path d="M44 54h36l-2 2h-32z" />
-            </g>
-          )}
-          {season === 'christmas' && (
-            <>
-              <path d="M51 24q11 6 22 1M48 37q14 7 28 1M45 50q17 7 34 0" fill="none" stroke="#F5C451" strokeWidth="1.2" opacity="0.8" />
-              <g>
-                {[
-                  [56, 24, '#E5484D'], [67, 29, '#5AA9F0'], [54, 36, '#F5C451'], [70, 40, '#E5484D'],
-                  [60, 44, '#5AA9F0'], [50, 49, '#F5C451'], [66, 51, '#E5484D'], [75, 50, '#F5C451'],
-                ].map(([x, y, c], i) => (
-                  <circle key={i} cx={x as number} cy={y as number} r="2.1" fill={c as string} className="dk-twinkle" style={{ animationDelay: `${(i * 0.37) % 1.6}s` }} />
-                ))}
-              </g>
-              <path d="M62 3.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#F5C451" className="dk-star" />
-            </>
-          )}
+/**
+ * Windsock: sticks out further the stronger the wind, points the way the wind is blowing
+ * (left or right on screen) and flutters faster in stronger wind.
+ */
+function Windsock({ kmh, fromDeg }: { kmh: number; fromDeg: number }) {
+  // Droops straight down in calm air, fully out by about 30 km/h
+  const droop = Math.max(0, 78 - kmh * 2.6)
+  // Blowing toward the east half → sock points right; toward the west half → mirrored
+  const towardDeg = (fromDeg + 180) % 360
+  const pointsLeft = towardDeg > 180 && towardDeg < 360
+  const L = 58
+  const segs = 5
+  const half = (x: number) => 8 - 3.6 * (x / L)
+  const flutter = Math.max(0.35, 1.6 - kmh / 30)
+  return (
+    <svg
+      width="96"
+      height="66"
+      viewBox="0 0 96 66"
+      role="img"
+      aria-label={`Windsock showing ${kmh < 5 ? 'calm air' : kmh < 20 ? 'a light wind' : kmh < 40 ? 'a strong wind' : 'a very strong wind'}`}
+      className="dk-sock-art"
+    >
+      <g transform={pointsLeft ? 'translate(96 0) scale(-1 1)' : undefined}>
+        {/* wind streaks on the upwind side */}
+        {kmh >= 5 && (
+          <g stroke="rgba(255,255,255,.6)" strokeWidth="1.8" strokeLinecap="round" fill="none" className="dk-streaks" style={{ animationDuration: `${Math.max(0.8, 2.4 - kmh / 25)}s` }}>
+            <path d="M30 20h16" />
+            <path d="M36 30h20" />
+            <path d="M30 40h12" />
+          </g>
+        )}
+        <ellipse cx="14" cy="62" rx="10" ry="2.2" fill="rgba(255,255,255,.18)" />
+        <rect x="12.6" y="8" width="2.8" height="54" rx="1.4" fill="#d5dce8" />
+        <circle cx="14" cy="8" r="2.4" fill="#eef2f8" />
+        <g transform={`rotate(${droop.toFixed(1)} 15 13)`}>
+          <g className="dk-sock" style={{ animationDuration: `${flutter.toFixed(2)}s` }}>
+            {Array.from({ length: segs }, (_, i) => {
+              const x0 = (i / segs) * L
+              const x1 = ((i + 1) / segs) * L
+              const a = half(x0)
+              const b = half(x1)
+              return (
+                <path
+                  key={i}
+                  d={`M${15 + x0} ${13 - a}L${15 + x1} ${13 - b}L${15 + x1} ${13 + b}L${15 + x0} ${13 + a}Z`}
+                  fill={i % 2 === 0 ? '#F26B3A' : '#F7F3EC'}
+                />
+              )
+            })}
+            <ellipse cx="15" cy="13" rx="2" ry="8" fill="#c94f25" />
+          </g>
         </g>
-      </>
-    )
-  }
-  const leaf = season === 'summer' ? ['#3DBA80', '#2F9E6B', '#47C98A'] : season === 'spring' ? ['#8EDC9B', '#6CCB84', '#A5E6AE'] : ['#F08A3C', '#D9534F', '#F5C451']
-  return (
-    <>
-      <ellipse cx="60" cy="61" rx="34" ry="3" fill={ground} />
-      <path d="M60 61V40l-5-6M64 61V38l5-5" stroke="#8A5A3B" strokeWidth="4" strokeLinecap="round" fill="none" />
-      <g className="dk-sway-target">
-        <circle cx="52" cy="32" r="10" fill={leaf[1]} />
-        <circle cx="72" cy="32" r="10" fill={leaf[1]} />
-        <circle cx="62" cy="24" r="14" fill={leaf[0]} />
-        <circle cx="62" cy="36" r="11" fill={leaf[2]} />
-        {season === 'spring' &&
-          [[55, 22], [68, 19], [60, 31], [73, 34], [50, 35], [65, 40]].map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="1.8" fill="#F9A8D4" />
-          ))}
-        {season === 'summer' && <circle cx="56" cy="19" r="4" fill="rgba(255,255,255,.18)" />}
-      </g>
-      {season === 'fall' &&
-        [0, 1, 2].map((i) => (
-          <path key={i} d="M0 0q3-3 6 0q-3 3-6 0z" fill={leaf[i]} className="dk-leaf" style={{ animationDelay: `${i * 1.1}s`, ['--lx' as string]: `${70 + i * 6}px`, ['--ly' as string]: `${26 + i * 5}px` }} />
-        ))}
-    </>
-  )
-}
-
-function WindArt({ kmh, lat, coldNow }: { kmh: number; lat: number; coldNow: boolean }) {
-  const season = treeSeason(lat)
-  const sway = Math.min(14, 2 + kmh / 4)
-  const dur = Math.max(0.9, 3.2 - kmh / 20)
-  const snowGround = season === 'winter' || (season === 'christmas' && (lat >= 0 || coldNow))
-  const label = { christmas: 'Christmas tree', winter: 'Snowy pine', spring: 'Spring tree', summer: 'Summer tree', fall: 'Autumn tree' }[season]
-  return (
-    <svg width="96" height="66" viewBox="0 0 96 66" role="img" aria-label={`${label} swaying in the wind`} className={`dk-wind-art dk-season-${season}`} style={{ ['--sway' as string]: `${sway}deg`, ['--sway-dur' as string]: `${dur}s` }}>
-      <SeasonTree season={season} snowGround={snowGround} />
-      <g stroke="rgba(255,255,255,.75)" strokeWidth="2" strokeLinecap="round" fill="none" className="dk-gusts" style={{ animationDuration: `${dur * 1.4}s` }}>
-        <path d="M6 22h22a5 5 0 1 0-5-5" />
-        <path d="M2 34h30" />
-        <path d="M10 46h18a4 4 0 1 1-4 4" />
       </g>
     </svg>
   )
 }
 
 function PressureGauge({ hpa }: { hpa: number }) {
+  const id = useId().replace(/:/g, '')
   const min = 970
   const max = 1050
   const f = Math.min(1, Math.max(0, (hpa - min) / (max - min)))
@@ -204,66 +169,129 @@ function PressureGauge({ hpa }: { hpa: number }) {
   return (
     <svg width="104" height="60" viewBox="0 0 100 58" aria-hidden="true">
       <defs>
-        <linearGradient id="dk-pg" x1="0" x2="1">
+        <linearGradient id={`pg${id}`} x1="0" x2="1">
           <stop offset="0" stopColor="#5AA9F0" />
           <stop offset="0.5" stopColor="#F5C451" />
           <stop offset="1" stopColor="#F07258" />
         </linearGradient>
       </defs>
       <path d="M10 50a40 40 0 0 1 80 0" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="10" strokeLinecap="round" />
-      <path d="M10 50a40 40 0 0 1 80 0" fill="none" stroke="url(#dk-pg)" strokeWidth="10" strokeLinecap="round" />
+      <path d="M10 50a40 40 0 0 1 80 0" fill="none" stroke={`url(#pg${id})`} strokeWidth="10" strokeLinecap="round" />
       <line x1="50" y1="50" x2={nx} y2={ny} stroke="#fff" strokeWidth="3" strokeLinecap="round" />
       <circle cx="50" cy="50" r="5" fill="#fff" />
     </svg>
   )
 }
 
-function HumidityDrop({ pct }: { pct: number }) {
-  const fill = 52 - (Math.min(100, Math.max(0, pct)) / 100) * 44
+/** Ring that fills with the humidity, around a water drop with a gently moving water line */
+function HumidityRing({ pct }: { pct: number }) {
+  const id = useId().replace(/:/g, '')
+  const p = Math.min(100, Math.max(0, pct)) / 100
+  const r = 26
+  const C = 2 * Math.PI * r
+  const level = 44 - p * 30 // water line inside the drop (y)
   return (
-    <svg width="48" height="60" viewBox="0 0 48 60" aria-hidden="true">
+    <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
       <defs>
-        <clipPath id="dk-drop">
-          <path d="M24 4C24 4 6 26 6 38a18 18 0 0 0 36 0C42 26 24 4 24 4z" />
+        <linearGradient id={`hum${id}`} x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="#4DA3F0" />
+          <stop offset="1" stopColor="#8FD3FF" />
+        </linearGradient>
+        <clipPath id={`hd${id}`}>
+          <path d="M36 16C36 16 25 29 25 37a11 11 0 0 0 22 0C47 29 36 16 36 16z" />
         </clipPath>
       </defs>
-      <path d="M24 4C24 4 6 26 6 38a18 18 0 0 0 36 0C42 26 24 4 24 4z" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.35)" />
-      <rect x="0" y={fill} width="48" height="60" fill="#4DA3F0" clipPath="url(#dk-drop)" />
-      <ellipse cx="17" cy="36" rx="3" ry="6" fill="rgba(255,255,255,.55)" clipPath="url(#dk-drop)" />
+      <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="6" />
+      <circle
+        cx="36"
+        cy="36"
+        r={r}
+        fill="none"
+        stroke={`url(#hum${id})`}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeDasharray={`${(C * p).toFixed(1)} ${C.toFixed(1)}`}
+        transform="rotate(-90 36 36)"
+      />
+      <path d="M36 16C36 16 25 29 25 37a11 11 0 0 0 22 0C47 29 36 16 36 16z" fill="rgba(255,255,255,.1)" stroke="rgba(255,255,255,.4)" strokeWidth="1" />
+      <g clipPath={`url(#hd${id})`}>
+        <path className="dk-hwave" d={`M14 ${level} q5 -2.5 10 0 t10 0 t10 0 t10 0 t10 0 V60 H14 Z`} fill="#4DA3F0" />
+        <ellipse cx="32" cy="35" rx="1.8" ry="4" fill="rgba(255,255,255,.55)" />
+      </g>
     </svg>
   )
 }
 
-function VisibilityArt({ meters }: { meters: number }) {
-  const f = Math.min(1, Math.max(0.08, meters / 24000))
-  const w = 18 + f * 74
+/** A prairie road running to the horizon; the far end fades into fog as visibility drops */
+function VisibilityRoad({ meters }: { meters: number }) {
+  const id = useId().replace(/:/g, '')
+  const f = Math.min(1, Math.max(0, meters / 20000)) // 1 = clear view
+  const fog = 1 - f
   return (
-    <svg width="104" height="40" viewBox="0 0 104 40" aria-hidden="true">
+    <svg width="112" height="60" viewBox="0 0 112 60" aria-hidden="true">
       <defs>
-        <linearGradient id="dk-beam" x1="0" x2="1">
-          <stop offset="0" stopColor="#5AA9F0" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#5AA9F0" stopOpacity="0.1" />
+        <linearGradient id={`fog${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#e9eef6" stopOpacity={Math.min(1, 0.15 + fog * 0.95)} />
+          <stop offset="0.55" stopColor="#e9eef6" stopOpacity={Math.min(1, fog * 0.8)} />
+          <stop offset="1" stopColor="#e9eef6" stopOpacity={fog * 0.25} />
         </linearGradient>
+        <clipPath id={`rc${id}`}>
+          <rect x="0" y="0" width="112" height="60" rx="12" />
+        </clipPath>
       </defs>
-      <path d={`M14 20L${14 + w} 6V34z`} fill="url(#dk-beam)" />
-      <path d="M2 20c4-6 8-8 12-8s8 2 12 8c-4 6-8 8-12 8s-8-2-12-8z" fill="#fff" />
-      <circle cx="14" cy="20" r="4" fill="#0f172a" />
+      <g clipPath={`url(#rc${id})`}>
+        <rect x="0" y="0" width="112" height="24" fill="rgba(124,196,255,.22)" />
+        {/* far hills and a little elevator on the horizon */}
+        <path d="M0 24 C 20 19, 34 20, 50 23 S 86 18, 112 22 V26 H0Z" fill="rgba(20,32,58,.55)" />
+        <path d="M84 24V15h3v-2l2-2 2 2v2h2v9z" fill="rgba(20,32,58,.7)" />
+        <rect x="0" y="24" width="112" height="36" fill="rgba(210,224,240,.22)" />
+        <path d="M50 24 L60 24 L96 60 L14 60 Z" fill="#3a4660" />
+        <path d="M55 26 L55 31 M55 35 L55 41 M55 45 L55 53" stroke="#F5C451" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M30 60 L50 24 M80 60 L60 24" stroke="rgba(255,255,255,.55)" strokeWidth="1" />
+        <rect x="0" y="0" width="112" height="60" fill={`url(#fog${id})`} />
+      </g>
     </svg>
   )
 }
 
-function UvScale({ uv }: { uv: number }) {
-  const f = Math.min(1, uv / 11)
+const UV_LEVELS = [
+  { max: 3, name: 'Low', color: '#3fbf6a' },
+  { max: 6, name: 'Moderate', color: '#f5c451' },
+  { max: 8, name: 'High', color: '#f08a3c' },
+  { max: 11, name: 'Very high', color: '#e5484d' },
+  { max: Infinity, name: 'Extreme', color: '#a855f7' },
+]
+const uvLevel = (uv: number) => UV_LEVELS.findIndex((l) => uv < l.max)
+
+/** Sun tinted by the UV level, over a five-step scale with the current level lit */
+function UvArt({ uv }: { uv: number }) {
+  const li = uvLevel(uv)
+  const col = UV_LEVELS[li].color
   return (
-    <div className="dk-uv" aria-hidden="true">
-      <span className="dk-uv-bar" />
-      <span className="dk-uv-dot" style={{ left: `${f * 100}%` }} />
+    <div className="dk-uvart" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 40 40">
+        <g stroke={col} strokeWidth="2.4" strokeLinecap="round" className="dk-uvrays">
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i / 8) * Math.PI * 2
+            return <line key={i} x1={20 + Math.cos(a) * 13} y1={20 + Math.sin(a) * 13} x2={20 + Math.cos(a) * 18} y2={20 + Math.sin(a) * 18} />
+          })}
+        </g>
+        <circle cx="20" cy="20" r="9" fill={col} style={{ filter: `drop-shadow(0 0 6px ${col})` }} />
+      </svg>
+      <div className="dk-uvsteps">
+        {UV_LEVELS.map((l, i) => (
+          <span key={l.name} className={i === li ? 'is-on' : ''} style={{ background: l.color }} />
+        ))}
+      </div>
     </div>
   )
 }
 
-const uvWord = (uv: number) => (uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme')
-const humidWord = (dew: number) => (dew < 10 ? 'Dry' : dew < 16 ? 'Comfortable' : dew < 20 ? 'Humid' : 'Muggy')
+const uvWord = (uv: number) => UV_LEVELS[uvLevel(uv)].name
+/** How the air feels: by dew point when it's warm enough to feel sticky, otherwise by relative humidity */
+const humidWord = (dew: number, rh: number) =>
+  dew >= 16 ? (dew < 20 ? 'Humid' : 'Muggy') : dew >= 10 ? 'Comfortable' : rh < 35 ? 'Dry' : rh < 70 ? 'Comfortable' : 'Damp'
+const HUMID_TONE: Record<string, string> = { Dry: 'is-dry', Comfortable: 'is-ok', Damp: 'is-damp', Humid: 'is-humid', Muggy: 'is-muggy' }
 
 /* ---------- Page sections ---------- */
 
@@ -386,98 +414,129 @@ export function ConditionsTiles({
   const press = formatPressure(c.pressure_msl, units === 'metric' ? 'metric' : 'imperial')
   const pressMetric = units === 'metric' ? `${(c.pressure_msl / 10).toFixed(1)} kPa` : press
 
+  // When today's UV peaks (hourly values for today's date)
+  const day0 = w.daily.time?.[0] ?? ''
+  let peakIdx = -1
+  h.time.forEach((iso, i) => {
+    if (!iso.startsWith(day0)) return
+    if (peakIdx < 0 || (h.uv_index?.[i] ?? 0) > (h.uv_index?.[peakIdx] ?? 0)) peakIdx = i
+  })
+  const peakAt = peakIdx >= 0 ? formatHour(h.time[peakIdx], w.timezone) : ''
+  const humid = humidWord(dew, c.relative_humidity_2m)
+
+  const windTile = (
+    <div key="wind" className="dk-tile sx-glass">
+      <span className="dk-k">Wind</span>
+      <span className="dk-v">
+        {formatSpeed(c.wind_speed_10m, units)} <small>{compass(c.wind_direction_10m)}</small>
+      </span>
+      <div className="dk-art">
+        <Windsock kmh={c.wind_speed_10m} fromDeg={c.wind_direction_10m} />
+      </div>
+      <span className="dk-s">Gusts {formatSpeed(c.wind_gusts_10m, units)}</span>
+    </div>
+  )
+
+  const visTile = (
+    <div key="vis" className="dk-tile sx-glass">
+      <span className="dk-k">Visibility</span>
+      <span className="dk-v">{vis != null ? formatDistance(vis, units) : '—'}</span>
+      <div className="dk-art">
+        <VisibilityRoad meters={vis ?? 24000} />
+      </div>
+      <span className="dk-s">{vis == null ? ' ' : vis >= 10000 ? 'Clear view' : vis >= 4000 ? 'Some haze' : vis >= 1000 ? 'Reduced — drive with care' : 'Very poor — fog or blowing snow'}</span>
+    </div>
+  )
+
+  const uvTile = (
+    <div key="uv" className="dk-tile sx-glass">
+      <span className="dk-k">UV index</span>
+      <span className="dk-v">
+        {Math.round(uv)} <small>{uvWord(uv)}</small>
+      </span>
+      <div className="dk-art">
+        <UvArt uv={uv} />
+      </div>
+      <span className="dk-s">
+        {uvMax < 1 ? 'Low all day' : `Peaks at ${Math.round(uvMax)}${peakAt ? ` around ${peakAt}` : ''}`}
+      </span>
+    </div>
+  )
+
+  const aqiTile =
+    aqi != null ? (
+      <div key="aqi" className="dk-tile sx-glass">
+        <span className="dk-k">Air quality</span>
+        <span className="dk-v">
+          {Math.round(aqi)} <small>{aqiWord(aqi)}</small>
+        </span>
+        <div className="dk-art">
+          <div className="dk-uv" aria-hidden="true">
+            <div className="dk-uv-bar dk-aqi-bar" />
+            <div className="dk-uv-dot" style={{ left: `${Math.min(100, (aqi / 300) * 100)}%` }} />
+          </div>
+        </div>
+        <span className="dk-s">{aqi <= 50 ? 'Fresh air' : aqi <= 100 ? 'Fine for most people' : 'Limit time outside'}</span>
+      </div>
+    ) : null
+
+  const sunMoonTile = (
+    <div key="sun" className="dk-tile sx-glass">
+      <span className="dk-k">{today}</span>
+      <div className="dk-art">
+        <MoonDisc phase={moon.phase} />
+      </div>
+      <span className="dk-s">{moon.name}</span>
+      <div className="dk-sun">
+        <span>
+          Sunrise<b>{sunrise ? formatTime(sunrise, w.timezone) : '—'}</b>
+        </span>
+        <span>
+          Sunset<b>{sunset ? formatTime(sunset, w.timezone) : '—'}</b>
+        </span>
+      </div>
+    </div>
+  )
+
+  const humidTile = (
+    <div key="hum" className="dk-tile sx-glass">
+      <span className="dk-k">Humidity</span>
+      <span className="dk-v">
+        {Math.round(c.relative_humidity_2m)}% <span className={`dk-pill-tone ${HUMID_TONE[humid]}`}>{humid}</span>
+      </span>
+      <div className="dk-art">
+        <HumidityRing pct={c.relative_humidity_2m} />
+      </div>
+      <span className="dk-s">Dew point {t(dew, units)}°</span>
+    </div>
+  )
+
+  const pressTile = (
+    <div key="press" className="dk-tile sx-glass">
+      <span className="dk-k">Pressure</span>
+      <span className="dk-v">
+        {pressMetric} <small>{trend}</small>
+      </span>
+      <div className="dk-art">
+        <PressureGauge hpa={c.pressure_msl} />
+      </div>
+      <span className="dk-s">{trendWord ? `${trendWord} over 3 hours` : 'Sea level'}</span>
+    </div>
+  )
+
+  // Most useful first: wind and visibility (wind chill, blowing snow, driving), then sun
+  // exposure and air, then sunrise/sunset and moon, humidity, and pressure last.
   return (
     <section className={`dk-conds${className ? ` ${className}` : ''}`} aria-label="Today's conditions">
       <h2>Today’s conditions</h2>
       <div className="dk-tiles">
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">{today}</span>
-          <div className="dk-art">
-            <MoonDisc phase={moon.phase} />
-          </div>
-          <span className="dk-s">{moon.name}</span>
-          <div className="dk-sun">
-            <span>
-              Sunrise<b>{sunrise ? formatTime(sunrise, w.timezone) : '—'}</b>
-            </span>
-            <span>
-              Sunset<b>{sunset ? formatTime(sunset, w.timezone) : '—'}</b>
-            </span>
-          </div>
-        </div>
-
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">Wind</span>
-          <span className="dk-v">
-            {formatSpeed(c.wind_speed_10m, units)} <small>{compass(c.wind_direction_10m)}</small>
-          </span>
-          <div className="dk-art">
-            <WindArt kmh={c.wind_speed_10m} lat={w.latitude} coldNow={c.temperature_2m <= 1} />
-          </div>
-          <span className="dk-s">Gusts {formatSpeed(c.wind_gusts_10m, units)}</span>
-        </div>
-
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">Pressure</span>
-          <span className="dk-v">
-            {pressMetric} <small>{trend}</small>
-          </span>
-          <div className="dk-art">
-            <PressureGauge hpa={c.pressure_msl} />
-          </div>
-          <span className="dk-s">{trendWord ? `${trendWord} over 3 hours` : 'Sea level'}</span>
-        </div>
-
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">Humidity</span>
-          <span className="dk-v">{Math.round(c.relative_humidity_2m)}%</span>
-          <div className="dk-art dk-art-row">
-            <HumidityDrop pct={c.relative_humidity_2m} />
-            <ul className="dk-scale" aria-hidden="true">
-              {['Muggy', 'Humid', 'Comfortable', 'Dry'].map((x) => (
-                <li key={x} className={humidWord(dew) === x ? 'is-on' : ''}>
-                  {x}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <span className="dk-s">Dew point {t(dew, units)}°</span>
-        </div>
-
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">Visibility</span>
-          <span className="dk-v">{vis != null ? formatDistance(vis, units) : '—'}</span>
-          <div className="dk-art">
-            <VisibilityArt meters={vis ?? 24000} />
-          </div>
-          <span className="dk-s">{vis == null ? ' ' : vis >= 10000 ? 'Clear view' : vis >= 4000 ? 'Some haze' : vis >= 1000 ? 'Reduced' : 'Very poor'}</span>
-        </div>
-
-        <div className="dk-tile sx-glass">
-          <span className="dk-k">UV index</span>
-          <span className="dk-v">
-            {Math.round(uv)} <small>{uvWord(uv)}</small>
-          </span>
-          <div className="dk-art">
-            <UvScale uv={uv} />
-          </div>
-          <span className="dk-s">Today’s peak {Math.round(uvMax)} · {uvWord(uvMax)}</span>
-        </div>
-        {aqi != null && (
-          <div className="dk-tile sx-glass">
-            <span className="dk-k">Air quality</span>
-            <span className="dk-v">
-              {Math.round(aqi)} <small>{aqiWord(aqi)}</small>
-            </span>
-            <div className="dk-art">
-              <div className="dk-uv" aria-hidden="true">
-                <div className="dk-uv-bar dk-aqi-bar" />
-                <div className="dk-uv-dot" style={{ left: `${Math.min(100, (aqi / 300) * 100)}%` }} />
-              </div>
-            </div>
-            <span className="dk-s">{aqi <= 50 ? 'Fresh air' : aqi <= 100 ? 'Fine for most people' : 'Limit time outside'}</span>
-          </div>
-        )}
+        {windTile}
+        {visTile}
+        {uvTile}
+        {aqiTile}
+        {sunMoonTile}
+        {humidTile}
+        {pressTile}
       </div>
     </section>
   )
