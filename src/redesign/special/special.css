@@ -2,13 +2,9 @@
 
 /* ---------- Sky follows the real sun ---------- */
 .sx-tint { position: absolute; inset: 0; transition: opacity 1.4s ease; pointer-events: none; }
-.sx-sky.is-lowsun .sx-sun { top: 270px; background: #ffd08a; box-shadow: 0 0 34px 10px rgba(255, 170, 90, 0.55); }
-.sx-sky.is-lowsun .sx-sun-glow { top: 110px; background: radial-gradient(circle closest-side, rgba(255, 190, 110, 0.8) 0%, rgba(255, 150, 90, 0.28) 40%, rgba(255, 150, 90, 0) 70%); }
+.sx-sky.is-lowsun .sx-sun { background: #ffd08a; box-shadow: 0 0 34px 10px rgba(255, 170, 90, 0.55); }
+.sx-sky.is-lowsun .sx-sun-glow { background: radial-gradient(circle closest-side, rgba(255, 190, 110, 0.8) 0%, rgba(255, 150, 90, 0.28) 40%, rgba(255, 150, 90, 0) 70%); }
 .sx-sky.is-golden .sx-sun { background: #ffb867; box-shadow: 0 0 36px 12px rgba(255, 150, 70, 0.6); }
-@media (min-width: 1024px) {
-  .sx-sky.is-lowsun .sx-sun { top: 120px; }
-  .sx-sky.is-lowsun .sx-sun-glow { top: -60px; }
-}
 
 /* Solstice / equinox ring */
 .sx-sun.has-halo::after, .sx-moon.has-halo::after {

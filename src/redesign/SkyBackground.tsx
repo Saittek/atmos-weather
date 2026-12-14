@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SCENES, rnd, type SceneKey } from './scene'
 import { Fireworks } from './special/Feel'
 import type { SunPhase } from './special/sunPhase'
+import { moonPhase } from '../utils/moon'
 import './special/special.css'
 
 interface Strike {
@@ -42,6 +43,64 @@ const TINT_BY_SCENE: Partial<Record<SceneKey, number>> = {
   rain: 0.3,
 }
 
+/**
+ * Tonight's real moon: the lit part follows the actual phase (crescent, quarter, gibbous, full),
+ * lit on the right while waxing and the left while waning (mirrored south of the equator).
+ * The dark part shows only as a faint earthshine disk, the way it looks in the sky.
+ */
+function SkyMoon({ south }: { south: boolean }) {
+  const [phase, setPhase] = useState(() => moonPhase().phase)
+  useEffect(() => {
+    const id = window.setInterval(() => setPhase(moonPhase().phase), 30 * 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const r = 46
+  const lit = Math.cos(phase * 2 * Math.PI) // 1 new → -1 full → 1 new
+  const waxing = phase < 0.5
+  const rx = Math.abs(lit) * r
+  const outer = waxing ? 1 : 0
+  const inner = lit > 0 ? (waxing ? 0 : 1) : waxing ? 1 : 0
+  const litPath = `M50 4 A${r} ${r} 0 0 ${outer} 50 96 A${f2(rx)} ${r} 0 0 ${inner} 50 4Z`
+  const illum = (1 - lit) / 2
+  const id = useMemo(() => `m${Math.round(Math.random() * 1e6)}`, [])
+  return (
+    <svg viewBox="0 0 100 100" width="100%" height="100%" overflow="visible" style={south ? { transform: 'scaleX(-1)' } : undefined}>
+      <defs>
+        <clipPath id={`${id}c`}>
+          <path d={litPath} />
+        </clipPath>
+        <filter id={`${id}g`} x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="9" />
+        </filter>
+        <filter id={`${id}s`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.6" />
+        </filter>
+      </defs>
+      {/* the unlit disk: blocks the stars behind it, with a faint earthshine */}
+      <circle cx="50" cy="50" r={r} fill="rgb(14, 20, 42)" />
+      <circle cx="50" cy="50" r={r} fill="rgba(190, 205, 240, 0.08)" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" />
+      {illum > 0.02 && (
+        <>
+          <path d={litPath} fill="rgba(245, 240, 222, 0.75)" filter={`url(#${id}g)`} opacity={0.35 + illum * 0.45} />
+          <path d={litPath} fill="#f3efe0" />
+          {/* a few soft "seas" so it reads as the moon, clipped to the lit part */}
+          <g clipPath={`url(#${id}c)`}>
+            <g fill="rgba(120, 125, 140, 0.14)" filter={`url(#${id}s)`}>
+            <circle cx="38" cy="34" r="11" />
+            <circle cx="58" cy="28" r="8" />
+            <circle cx="62" cy="52" r="12" />
+            <circle cx="44" cy="62" r="7" />
+            <circle cx="66" cy="72" r="6" />
+            </g>
+          </g>
+        </>
+      )}
+    </svg>
+  )
+}
+
+const f2 = (n: number) => n.toFixed(2)
+
 /** Full-screen animated sky that matches the weather. Purely decorative. */
 export function SkyBackground({
   scene,
@@ -50,6 +109,7 @@ export function SkyBackground({
   heat = false,
   fireworks = false,
   halo = false,
+  south = false,
 }: {
   scene: SceneKey
   /** Where the sun is: paints dawn, golden hour and dusk colours */
@@ -62,6 +122,8 @@ export function SkyBackground({
   fireworks?: boolean
   /** Solstice / equinox ring around the sun or moon */
   halo?: boolean
+  /** Southern hemisphere: the moon's lit side is mirrored */
+  south?: boolean
 }) {
   const spec = SCENES[scene]
   const tint = PHASE_TINT[phase]
@@ -206,7 +268,11 @@ export function SkyBackground({
           <i />
         </div>
       )}
-      {spec.moon && <div className={`sx-moon${halo ? ' has-halo' : ''}`} />}
+      {spec.moon && (
+        <div className={`sx-moon${halo ? ' has-halo' : ''}`}>
+          <SkyMoon south={south} />
+        </div>
+      )}
       {fireworks && <Fireworks />}
       {clouds.map((s, i) => (
         <div key={i} className="sx-cloud" style={s} />
