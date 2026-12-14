@@ -652,6 +652,7 @@ export function HomePage() {
         heat={heat}
         fireworks={effectsOn && Boolean(newYear?.fireworks)}
         halo={Boolean(seasonEvent) && !preview}
+        south={(weather?.latitude ?? 1) < 0}
       />
       {frost > 0 && <Frost strength={frost} />}
       {wetGlass && <GlassDrops heavy={scene !== 'rain'} />}
