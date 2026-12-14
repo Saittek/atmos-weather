@@ -925,7 +925,7 @@ export function HomePage() {
       )}
       {sheet === 'extras' && (
         <Sheet title="Personalize" onClose={() => setSheet(null)}>
-          <ExtrasBody scene={scene} native={native} />
+          <ExtrasBody scene={scene} native={native} units={units} onUnits={w.setUnits} />
         </Sheet>
       )}
       {sheet === 'trip' && (
