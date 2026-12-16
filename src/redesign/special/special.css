@@ -144,6 +144,8 @@
 /* Christmas Eve: the sleigh crosses the sky, then is gone for a while */
 .sx-sleigh { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 158px); width: 76px; height: 19px; color: #06070d; animation: sx-sleigh 48s linear infinite; animation-delay: -38s; }
 .sx-sleigh svg { display: block; width: 100%; height: 100%; fill: #06070d; overflow: visible; }
+.sx-lantern-glow { transform-box: fill-box; transform-origin: center; animation: sx-lantern 1.6s ease-in-out infinite alternate; }
+@keyframes sx-lantern { from { opacity: 0.8; transform: scale(0.92); } to { opacity: 1; transform: scale(1.06); } }
 @keyframes sx-sleigh {
   0% { transform: translate(-90px, 34px) rotate(-6deg); }
   36% { transform: translate(calc(100vw + 20px), -26px) rotate(-6deg); }
@@ -166,7 +168,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sx-bulb-tw, .sx-flag, .sx-bat, .sx-bat svg, .sx-sleigh, .sx-heartstar, .sx-contrail,
+  .sx-bulb-tw, .sx-flag, .sx-bat, .sx-bat svg, .sx-sleigh, .sx-lantern-glow, .sx-heartstar, .sx-contrail,
   .sx-city-tw, .sx-city-beacon, .sx-aurora i, .sx-heat, .sx-glassdrops i, .sx-sun.has-halo::after, .sx-moon.has-halo::after { animation: none !important; }
   .sx-frost { animation: none; }
 }
