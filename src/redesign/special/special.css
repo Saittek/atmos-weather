@@ -120,6 +120,14 @@
 .sx-bulb-tw { animation: sx-bulb 2.4s ease-in-out infinite; }
 @keyframes sx-bulb { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .sx-star-top.is-dark { filter: drop-shadow(0 0 2px rgba(255, 220, 100, 0.95)); }
+/* The church: its cross glows after dark, gold at Christmas, white with soft rays at Easter */
+.sx-church-cross.is-lit { filter: drop-shadow(0 0 1.2px rgba(255, 244, 215, 0.9)); }
+.sx-church-cross.is-gold { filter: drop-shadow(0 0 1.8px rgba(255, 205, 90, 1)); }
+.sx-church-cross.is-white { filter: drop-shadow(0 0 2.2px rgba(255, 252, 235, 1)); }
+.sx-church-glass.is-dark { filter: drop-shadow(0 0 1px rgba(255, 210, 120, 0.9)); }
+.sx-church-rays { animation: sx-church-rays 4s ease-in-out infinite alternate; }
+@keyframes sx-church-rays { from { opacity: 0.55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sx-church-rays { animation: none; } }
 /* Flag ripples in the breeze */
 .sx-flag { transform-box: fill-box; transform-origin: 0 50%; animation: sx-flag 2.6s ease-in-out infinite alternate; }
 @keyframes sx-flag { from { transform: skewY(-3deg) scaleX(0.95); } to { transform: skewY(2deg) scaleX(1); } }
