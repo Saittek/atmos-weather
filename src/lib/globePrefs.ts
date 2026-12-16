@@ -116,7 +116,7 @@ export function layersForMode(mode: GlobeMode): {
     default:
       return {
         showRadar: true,
-        showDayNight: !lite, // day/night canvas is costly while panning on mobile
+        showDayNight: true, // drawn by MapLibre on the GPU now, cheap on phones too
         showBodies: false,
         showEclipses: false,
         showTropical: true,

@@ -394,3 +394,4 @@ export function dayNightGeoJSON(date: Date = new Date()) {
 export function nightPolygonRing(date: Date = new Date(), samples = 72): [number, number][] {
   return terminatorLine(date, samples)
 }
+
