@@ -47,19 +47,21 @@
 }
 @keyframes sx-heat { from { transform: translateY(0) scaleY(1); opacity: 0.7; } to { transform: translateY(-6px) scaleY(1.03); opacity: 1; } }
 
-/* ---------- Fireworks ---------- */
-.sx-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; }
-
 /* ---------- Living horizon ---------- */
+/* The wrapper carries the bleed margins so fireworks can rise from behind the silhouettes */
+.sx-horizon-wrap { position: relative; margin: 2px -18px -2px; pointer-events: none; }
+.sx-fireworks { position: absolute; left: 0; right: 0; bottom: 28%; width: 100%; height: 230px; z-index: -1; pointer-events: none; }
 .sx-horizon {
-  height: 74px; margin: 2px -18px -2px; pointer-events: none;
+  height: 74px; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
 }
 .sx-horizon svg { display: block; }
 @media (min-width: 1024px) {
+  .sx-horizon-wrap { margin: -6px -40px -8px; }
+  .sx-fireworks { height: 300px; }
   .sx-horizon {
-    height: 96px; margin: -6px -40px -8px;
+    height: 96px;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 72%, transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%), linear-gradient(180deg, #000 72%, transparent 100%);
@@ -112,12 +114,54 @@
   100% { transform: translateY(70vh); opacity: 0; }
 }
 
+/* ---------- Holiday touches ---------- */
+/* Christmas lights twinkle and glow after dark */
+.sx-bulbs.is-dark { filter: drop-shadow(0 0 1.2px rgba(255, 230, 170, 0.9)); }
+.sx-bulb-tw { animation: sx-bulb 2.4s ease-in-out infinite; }
+@keyframes sx-bulb { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.sx-star-top.is-dark { filter: drop-shadow(0 0 2px rgba(255, 220, 100, 0.95)); }
+/* Flag ripples in the breeze */
+.sx-flag { transform-box: fill-box; transform-origin: 0 50%; animation: sx-flag 2.6s ease-in-out infinite alternate; }
+@keyframes sx-flag { from { transform: skewY(-3deg) scaleX(0.95); } to { transform: skewY(2deg) scaleX(1); } }
+
+/* Halloween: a few bats (the moon turns orange in SkyBackground) */
+.sx-bats { position: absolute; inset: 0; pointer-events: none; }
+.sx-bat { position: absolute; left: 0; width: 30px; height: 11px; animation: sx-bat-fly linear infinite; }
+.sx-bat svg { display: block; width: 100%; height: 100%; fill: #07060c; animation: sx-bat-flap 0.32s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+.sx-bat.is-0 { top: calc(env(safe-area-inset-top, 0px) + 148px); animation-duration: 21s; animation-delay: -4s; }
+.sx-bat.is-1 { top: calc(env(safe-area-inset-top, 0px) + 96px); width: 22px; height: 8px; animation-duration: 27s; animation-delay: -15s; }
+.sx-bat.is-2 { top: calc(env(safe-area-inset-top, 0px) + 232px); width: 25px; height: 9px; animation-duration: 33s; animation-delay: -24s; }
+.sx-bat.is-2 svg { animation-duration: 0.26s; }
+@keyframes sx-bat-fly {
+  0% { transform: translate(-40px, 0); }
+  25% { transform: translate(25vw, -14px); }
+  50% { transform: translate(50vw, 8px); }
+  75% { transform: translate(75vw, -10px); }
+  100% { transform: translate(calc(100vw + 40px), 4px); }
+}
+@keyframes sx-bat-flap { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
+
+/* Valentine's Day: pink-tinted stars, a heart constellation at night, a contrail heart by day */
+.sx-sky.hol-valentine .sx-star { background: #ffd0e4; box-shadow: 0 0 3px rgba(255, 150, 200, 0.8); }
+.sx-heartstars, .sx-contrail { position: absolute; pointer-events: none; }
+.sx-heartstars { top: calc(env(safe-area-inset-top, 0px) + 214px); right: 30px; width: 64px; height: 64px; }
+.sx-heartstar { fill: #ffe0ee; filter: drop-shadow(0 0 1.6px rgba(255, 140, 200, 0.95)); animation: sx-twinkle 2.6s ease-in-out infinite; }
+.sx-contrail { top: calc(env(safe-area-inset-top, 0px) + 206px); right: 26px; width: 84px; height: 84px; opacity: 0.38; filter: blur(1.1px); animation: sx-contrail 30s ease-in-out infinite alternate; }
+@keyframes sx-contrail { from { transform: translateX(0) rotate(-4deg); opacity: 0.4; } to { transform: translateX(-16px) rotate(3deg); opacity: 0.26; } }
+@media (min-width: 1024px) {
+  .sx-heartstars, .sx-contrail { top: 96px; right: calc(max(40px, (100vw - 1160px) / 2) + 230px); }
+  .sx-bat.is-0 { top: 40px; }
+  .sx-bat.is-1 { top: 120px; }
+  .sx-bat.is-2 { top: 200px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sx-bulb-tw, .sx-flag, .sx-bat, .sx-bat svg, .sx-heartstar, .sx-contrail,
   .sx-city-tw, .sx-city-beacon, .sx-aurora i, .sx-heat, .sx-glassdrops i, .sx-sun.has-halo::after, .sx-moon.has-halo::after { animation: none !important; }
   .sx-frost { animation: none; }
 }
 
-/* ---------- Sky chips (golden hour, solstice, New Year's) ---------- */
+/* ---------- Sky chips (golden hour, solstice, holidays) ---------- */
 .sx-skychips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 .sx-skychip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px;
@@ -128,6 +172,12 @@
 .sx-skychip.is-golden { background: rgba(255, 176, 84, 0.22); border-color: rgba(255, 196, 120, 0.5); }
 .sx-skychip.is-season { background: rgba(255, 226, 150, 0.16); border-color: rgba(255, 226, 150, 0.45); }
 .sx-skychip.is-party { background: linear-gradient(90deg, rgba(255, 90, 170, 0.28), rgba(120, 140, 255, 0.28)); border-color: rgba(255, 200, 240, 0.5); }
+.sx-skychip.is-hol-christmas { background: linear-gradient(90deg, rgba(220, 50, 60, 0.3), rgba(40, 160, 90, 0.3)); border-color: rgba(255, 220, 200, 0.45); }
+.sx-skychip.is-hol-halloween { background: linear-gradient(90deg, rgba(255, 130, 30, 0.32), rgba(110, 50, 160, 0.3)); border-color: rgba(255, 190, 120, 0.5); }
+.sx-skychip.is-hol-easter { background: linear-gradient(90deg, rgba(255, 180, 215, 0.3), rgba(170, 220, 255, 0.3)); border-color: rgba(255, 230, 245, 0.5); }
+.sx-skychip.is-hol-valentine { background: rgba(255, 110, 170, 0.28); border-color: rgba(255, 190, 220, 0.55); }
+.sx-skychip.is-hol-canada { background: rgba(230, 40, 50, 0.3); border-color: rgba(255, 200, 200, 0.55); }
+.sx-skychip.is-hol-july4 { background: linear-gradient(90deg, rgba(220, 40, 60, 0.3), rgba(50, 90, 200, 0.32)); border-color: rgba(220, 225, 255, 0.5); }
 .sx-skychip-i { font-size: 14px; line-height: 1; }
 @media (min-width: 1024px) { .sx-skychips { margin-top: -8px; } .sx-skychip { font-size: 14px; } }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SCENES, rnd, type SceneKey } from './scene'
-import { Fireworks } from './special/Feel'
+import type { HolidayId } from './special/holidays'
 import type { SunPhase } from './special/sunPhase'
 import { moonPhase } from '../utils/moon'
 import './special/special.css'
@@ -48,7 +48,7 @@ const TINT_BY_SCENE: Partial<Record<SceneKey, number>> = {
  * lit on the right while waxing and the left while waning (mirrored south of the equator).
  * The dark part shows only as a faint earthshine disk, the way it looks in the sky.
  */
-function SkyMoon({ south }: { south: boolean }) {
+function SkyMoon({ south, orange = false }: { south: boolean; orange?: boolean }) {
   const [phase, setPhase] = useState(() => moonPhase().phase)
   useEffect(() => {
     const id = window.setInterval(() => setPhase(moonPhase().phase), 30 * 60_000)
@@ -81,11 +81,11 @@ function SkyMoon({ south }: { south: boolean }) {
       <circle cx="50" cy="50" r={r} fill="rgba(190, 205, 240, 0.08)" stroke="rgba(255, 255, 255, 0.14)" strokeWidth="1" />
       {illum > 0.02 && (
         <>
-          <path d={litPath} fill="rgba(245, 240, 222, 0.75)" filter={`url(#${id}g)`} opacity={0.35 + illum * 0.45} />
-          <path d={litPath} fill="#f3efe0" />
+          <path d={litPath} fill={orange ? 'rgba(255, 160, 70, 0.8)' : 'rgba(245, 240, 222, 0.75)'} filter={`url(#${id}g)`} opacity={0.35 + illum * 0.45} />
+          <path d={litPath} fill={orange ? '#ffb057' : '#f3efe0'} />
           {/* a few soft "seas" so it reads as the moon, clipped to the lit part */}
           <g clipPath={`url(#${id}c)`}>
-            <g fill="rgba(120, 125, 140, 0.14)" filter={`url(#${id}s)`}>
+            <g fill={orange ? 'rgba(160, 70, 20, 0.2)' : 'rgba(120, 125, 140, 0.14)'} filter={`url(#${id}s)`}>
             <circle cx="38" cy="34" r="11" />
             <circle cx="58" cy="28" r="8" />
             <circle cx="62" cy="52" r="12" />
@@ -99,6 +99,58 @@ function SkyMoon({ south }: { south: boolean }) {
   )
 }
 
+/* ---------- Holiday touches in the sky ---------- */
+
+/** Points on the classic heart curve, scaled into a 0–100 box */
+function heartPoints(n: number): [number, number][] {
+  return Array.from({ length: n }, (_, i) => {
+    const t = (i / n) * Math.PI * 2
+    const x = 16 * Math.sin(t) ** 3
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [50 + x * 2.6, 46 - y * 2.6]
+  })
+}
+
+/** Valentine's night: a little heart-shaped constellation */
+function HeartStars() {
+  const pts = heartPoints(10)
+  return (
+    <svg className="sx-heartstars" viewBox="0 0 100 100" aria-hidden="true">
+      <path d={`M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`} fill="none" stroke="rgba(255, 190, 220, 0.32)" strokeWidth="0.8" />
+      {pts.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={i % 3 === 0 ? 2.4 : 1.7} className="sx-heartstar" style={{ animationDelay: `${(i * 0.37).toFixed(2)}s` }} />
+      ))}
+    </svg>
+  )
+}
+
+/** Valentine's day: a faint heart traced by a jet's contrail */
+function ContrailHeart() {
+  const pts = heartPoints(60)
+  return (
+    <svg className="sx-contrail" viewBox="0 0 100 100" aria-hidden="true">
+      <path d={`M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')} Z`} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+const BAT = 'M12 4.2C11.2 2.9 10.3 2.8 9.8 3.6 8.2 1.4 5 .9 1 2.3c2.2.8 3.3 2.4 3.5 4.2 1.2-.8 2.8-.6 3.8.6.8-1.2 2.4-1.4 3.7.6 1.3-2 2.9-1.8 3.7-.6 1-1.2 2.6-1.4 3.8-.6.2-1.8 1.3-3.4 3.5-4.2-4-1.4-7.2-.9-8.8 1.3-.5-.8-1.4-.7-2.2.6ZM11.2 3.4l.3-1.4.5 1.1.5-1.1.3 1.4Z'
+
+/** Halloween night: a few bats flitting across the moon */
+function Bats() {
+  return (
+    <div className="sx-bats">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={`sx-bat is-${i}`}>
+          <svg viewBox="0 0 24 9">
+            <path d={BAT} />
+          </svg>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 const f2 = (n: number) => n.toFixed(2)
 
 /** Full-screen animated sky that matches the weather. Purely decorative. */
@@ -107,7 +159,7 @@ export function SkyBackground({
   phase = 'day',
   aurora = 'none',
   heat = false,
-  fireworks = false,
+  holiday = null,
   halo = false,
   south = false,
 }: {
@@ -118,8 +170,8 @@ export function SkyBackground({
   aurora?: 'none' | 'faint' | 'bright'
   /** Heat shimmer near the ground */
   heat?: boolean
-  /** New Year's fireworks */
-  fireworks?: boolean
+  /** A light holiday touch: bats and an orange moon on Halloween, pink stars on Valentine's Day */
+  holiday?: HolidayId | null
   /** Solstice / equinox ring around the sun or moon */
   halo?: boolean
   /** Southern hemisphere: the moon's lit side is mirrored */
@@ -246,7 +298,7 @@ export function SkyBackground({
   )
 
   return (
-    <div className={`sx-sky is-${phase}${lowSun ? ' is-lowsun' : ''}`} style={{ background: spec.bg }} aria-hidden="true">
+    <div className={`sx-sky is-${phase}${lowSun ? ' is-lowsun' : ''}${holiday ? ` hol-${holiday}` : ''}`} style={{ background: spec.bg }} aria-hidden="true">
       <div
         className="sx-tint"
         style={{
@@ -270,10 +322,12 @@ export function SkyBackground({
       )}
       {spec.moon && (
         <div className={`sx-moon${halo ? ' has-halo' : ''}`}>
-          <SkyMoon south={south} />
+          <SkyMoon south={south} orange={holiday === 'halloween'} />
         </div>
       )}
-      {fireworks && <Fireworks />}
+      {holiday === 'valentine' && spec.stars && <HeartStars />}
+      {holiday === 'valentine' && spec.sun && !spec.stars && <ContrailHeart />}
+      {holiday === 'halloween' && (phase === 'night' || phase === 'dusk') && <Bats />}
       {clouds.map((s, i) => (
         <div key={i} className="sx-cloud" style={s} />
       ))}

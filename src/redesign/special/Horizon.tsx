@@ -1,10 +1,14 @@
 /**
  * A thin landscape strip under the temperature: a city skyline in big cities, grain elevators and
  * fields on the Prairies and Great Plains, rolling hills and trees elsewhere. Colours follow the
- * season and the time of day; city windows light up after dark.
+ * season and the time of day; city windows light up after dark. On holidays it picks up a small touch
+ * (lights, pumpkins, eggs, a flag) and fireworks can go up from behind it.
  */
 import { useEffect, useId, useState } from 'react'
 import { rnd } from '../scene'
+import { Fireworks } from './Feel'
+import { HolidayDecor } from './HolidayDecor'
+import type { HolidayId, Rgb } from './holidays'
 import type { SunPhase } from './sunPhase'
 
 export type Season = 'winter' | 'spring' | 'summer' | 'harvest' | 'lateFall'
@@ -231,6 +235,8 @@ export function Horizon({
   phase,
   heat,
   urban = false,
+  holiday = null,
+  fireworks = null,
 }: {
   lat: number
   lon: number
@@ -239,6 +245,10 @@ export function Horizon({
   heat: boolean
   /** Big city (100k+ people): skyline instead of farmland */
   urban?: boolean
+  /** A holiday touch on the horizon */
+  holiday?: HolidayId | null
+  /** Fireworks going up from behind the horizon, in these colours */
+  fireworks?: Rgb[] | null
 }) {
   const id = useId().replace(/:/g, '')
   const plains = !urban && isPlains(lat, lon)
@@ -253,74 +263,94 @@ export function Horizon({
   const W = wide ? 1300 : 400
   const [f1, f2] = FIELDS[season]
   const { sil, dim, glow } = shade(phase)
+  const dark = phase === 'night' || phase === 'dusk'
+  const cityTop = (() => {
+    if (!urban || (holiday !== 'canada' && holiday !== 'july4')) return undefined
+    const b = skyline(W, 71, 10, 40, 10, 22, 5).reduce((a, c) => (c.h > a.h ? c : a))
+    return { x: b.x + b.w * 0.3, y: 58 - b.h }
+  })()
   return (
-    <div className={`sx-horizon${heat ? ' is-hot' : ''}`} aria-hidden="true">
-      <svg viewBox={`0 0 ${W} 80`} preserveAspectRatio="xMidYMax slice" width="100%" height="100%">
-        <defs>
-          <linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={f1} />
-            <stop offset="1" stopColor={f2} />
-          </linearGradient>
-          {glow && (
-            <linearGradient id={`g${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="rgba(0,0,0,0)" />
-              <stop offset="0.7" stopColor={glow} />
-              <stop offset="1" stopColor="rgba(0,0,0,0)" />
+    <div className="sx-horizon-wrap">
+      {fireworks && <Fireworks colors={fireworks} day={!dark} />}
+      <div className={`sx-horizon${heat ? ' is-hot' : ''}`} aria-hidden="true">
+        <svg viewBox={`0 0 ${W} 80`} preserveAspectRatio="xMidYMax slice" width="100%" height="100%">
+          <defs>
+            <linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={f1} />
+              <stop offset="1" stopColor={f2} />
             </linearGradient>
-          )}
-          {heat && (
-            <filter id={`h${id}`} x="-5%" y="-20%" width="110%" height="140%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.02 0.18" numOctaves={1} seed={3}>
-                <animate attributeName="baseFrequency" dur="6s" values="0.02 0.18;0.024 0.22;0.02 0.18" repeatCount="indefinite" />
-              </feTurbulence>
-              <feDisplacementMap in="SourceGraphic" scale={2.4} />
-            </filter>
-          )}
-        </defs>
-        {glow && <rect x="0" y="20" width={W} height="40" fill={`url(#g${id})`} />}
-        <g filter={heat ? `url(#h${id})` : undefined}>
-          {!plains && !urban && (
-            <g fill={sil} opacity={0.5}>
-              <Hills width={W} />
-            </g>
-          )}
-          {urban ? (
-            <>
-              {/* street level: snow in winter, otherwise pavement with lane markings */}
-              <rect x="0" y="57" width={W} height="23" fill={season === 'winter' ? `url(#f${id})` : '#4f586b'} />
-              <line x1="0" x2={W} y1="66" y2="66" stroke={season === 'winter' ? 'rgba(150,170,200,0.5)' : 'rgba(245,196,81,0.6)'} strokeWidth="0.8" strokeDasharray="6 5" />
-            </>
-          ) : (
-            <>
-              {/* Fields with furrows */}
-              <rect x="0" y="57" width={W} height="23" fill={`url(#f${id})`} />
-              <g stroke={season === 'winter' ? 'rgba(150,170,200,0.45)' : 'rgba(0,0,0,0.12)'} strokeWidth={0.6}>
-                {Array.from({ length: 6 }, (_, i) => (
-                  <line key={i} x1="0" x2={W} y1={60 + i * 3.6} y2={60 + i * 3.6} />
-                ))}
+            {glow && (
+              <linearGradient id={`g${id}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="rgba(0,0,0,0)" />
+                <stop offset="0.7" stopColor={glow} />
+                <stop offset="1" stopColor="rgba(0,0,0,0)" />
+              </linearGradient>
+            )}
+            {heat && (
+              <filter id={`h${id}`} x="-5%" y="-20%" width="110%" height="140%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.02 0.18" numOctaves={1} seed={3}>
+                  <animate attributeName="baseFrequency" dur="6s" values="0.02 0.18;0.024 0.22;0.02 0.18" repeatCount="indefinite" />
+                </feTurbulence>
+                <feDisplacementMap in="SourceGraphic" scale={2.4} />
+              </filter>
+            )}
+          </defs>
+          {glow && <rect x="0" y="20" width={W} height="40" fill={`url(#g${id})`} />}
+          <g filter={heat ? `url(#h${id})` : undefined}>
+            {!plains && !urban && (
+              <g fill={sil} opacity={0.5}>
+                <Hills width={W} />
               </g>
-            </>
-          )}
-          {dim > 0 && <rect x="0" y="57" width={W} height="23" fill="#050814" opacity={dim} />}
-          <g fill={sil} color={sil}>
+            )}
             {urban ? (
-              <City width={W} phase={phase} season={season} tropical={Math.abs(lat) < 32} />
-            ) : plains ? (
               <>
-                <PowerLine width={W} />
-                <Farm x={W * 0.17} />
-                {wide && <Farm x={W * 0.48} />}
-                <Elevator x={W * 0.655} s={1.05} />
-                <Elevator x={W * 0.655 + 28} s={0.8} />
-                {wide && <Elevator x={W * 0.88} s={0.9} />}
-                <path d={`M${W * 0.82} 58 h${W * 0.18} v-1.2 h-${W * 0.18} z`} />
+                {/* street level: snow in winter, otherwise pavement with lane markings */}
+                <rect x="0" y="57" width={W} height="23" fill={season === 'winter' ? `url(#f${id})` : '#4f586b'} />
+                <line x1="0" x2={W} y1="66" y2="66" stroke={season === 'winter' ? 'rgba(150,170,200,0.5)' : 'rgba(245,196,81,0.6)'} strokeWidth="0.8" strokeDasharray="6 5" />
               </>
             ) : (
-              <Treeline width={W} />
+              <>
+                {/* Fields with furrows */}
+                <rect x="0" y="57" width={W} height="23" fill={`url(#f${id})`} />
+                <g stroke={season === 'winter' ? 'rgba(150,170,200,0.45)' : 'rgba(0,0,0,0.12)'} strokeWidth={0.6}>
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <line key={i} x1="0" x2={W} y1={60 + i * 3.6} y2={60 + i * 3.6} />
+                  ))}
+                </g>
+              </>
             )}
+            {dim > 0 && <rect x="0" y="57" width={W} height="23" fill="#050814" opacity={dim} />}
+            <g fill={sil} color={sil}>
+              {urban ? (
+                <City width={W} phase={phase} season={season} tropical={Math.abs(lat) < 32} />
+              ) : plains ? (
+                <>
+                  <PowerLine width={W} />
+                  <Farm x={W * 0.17} />
+                  {wide && <Farm x={W * 0.48} />}
+                  <Elevator x={W * 0.655} s={1.05} />
+                  <Elevator x={W * 0.655 + 28} s={0.8} />
+                  {wide && <Elevator x={W * 0.88} s={0.9} />}
+                  <path d={`M${W * 0.82} 58 h${W * 0.18} v-1.2 h-${W * 0.18} z`} />
+                </>
+              ) : (
+                <Treeline width={W} />
+              )}
+              {holiday && (
+                <HolidayDecor
+                  holiday={holiday}
+                  layout={urban ? 'city' : plains ? 'plains' : 'trees'}
+                  width={W}
+                  wide={wide}
+                  dark={dark}
+                  bare={season === 'winter' || season === 'lateFall'}
+                  cityTop={cityTop}
+                />
+              )}
+            </g>
           </g>
-        </g>
-      </svg>
+        </svg>
+      </div>
     </div>
   )
 }

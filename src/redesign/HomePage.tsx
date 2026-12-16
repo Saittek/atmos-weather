@@ -32,7 +32,8 @@ import { useUrban } from './special/urban'
 import { ToolBar } from './QuickTools'
 import { Frost, GlassDrops } from './special/Feel'
 import { MomentCard, dismissMoment, useMoment } from './special/Moments'
-import { goldenHourNote, localParts, newYearNote, seasonEventToday, sunPhaseAt } from './special/sunPhase'
+import { goldenHourNote, localParts, seasonEventToday, sunPhaseAt } from './special/sunPhase'
+import { holidayAt } from './special/holidays'
 import { AlmanacBody, ExtrasBody, ModelsBody, ShareBody, TripBody } from './ExtraSheets'
 import { useExtras, readExtras } from './insights/extras'
 import { planExtraNotifications } from './insights/notify'
@@ -544,7 +545,7 @@ export function HomePage() {
   const heat = effectsOn && (shownTemp >= 30 || (!scrubHour && feelsNow >= 32))
   const frost = effectsOn && !scrubHour && feelsNow <= -20 ? 0.45 + Math.min(0.55, (-20 - feelsNow) / 25) : 0
   const wetGlass = effectsOn && (scene === 'rain' || scene === 'heavyrain' || scene === 'storm')
-  const newYear = weather ? newYearNote(weather, nowMs) : null
+  const holiday = weather && view && !preview ? holidayAt(weather, nowMs, location?.country_code, phase === 'night' || phase === 'dusk') : null
   const seasonEvent = weather ? seasonEventToday(weather, nowMs) : null
   const golden = weather && view && view.code <= 2 && !scrubHour ? goldenHourNote(weather, nowMs) : null
   const season = weather ? seasonFor(weather.latitude, localParts(nowMs, weather.timezone).m, shownTemp) : 'summer'
@@ -653,7 +654,7 @@ export function HomePage() {
         phase={phase}
         aurora={auroraLevel}
         heat={heat}
-        fireworks={effectsOn && Boolean(newYear?.fireworks)}
+        holiday={effectsOn ? holiday?.id : null}
         halo={Boolean(seasonEvent) && !preview}
         south={(weather?.latitude ?? 1) < 0}
       />
@@ -769,12 +770,12 @@ export function HomePage() {
               </div>
             </section>
 
-            {(golden || seasonEvent || newYear) && (
+            {(golden || seasonEvent || holiday?.chip) && (
               <div className="sx-skychips" aria-label="Today in the sky">
-                {newYear && (
-                  <span className="sx-skychip is-party">
-                    <span className="sx-skychip-i" aria-hidden="true">🎆</span>
-                    {newYear.text}
+                {holiday?.chip && (
+                  <span className={`sx-skychip ${holiday.id === 'newyear' ? 'is-party' : `is-hol-${holiday.id}`}`}>
+                    <span className="sx-skychip-i" aria-hidden="true">{holiday.chip.icon}</span>
+                    {holiday.chip.text}
                   </span>
                 )}
                 {seasonEvent && (
@@ -793,7 +794,16 @@ export function HomePage() {
             )}
 
             {weather && fx.skyEffects && (
-              <Horizon lat={weather.latitude} lon={weather.longitude} season={season} phase={preview ? 'day' : phase} heat={heat} urban={urban} />
+              <Horizon
+                lat={weather.latitude}
+                lon={weather.longitude}
+                season={season}
+                phase={preview ? 'day' : phase}
+                heat={heat}
+                urban={urban}
+                holiday={effectsOn ? holiday?.id : null}
+                fireworks={effectsOn ? holiday?.fireworks : null}
+              />
             )}
 
             <ToolBar className="sx-mob" onOpen={(s) => void openExtra(s)} />
