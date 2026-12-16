@@ -13,7 +13,7 @@ const G = 58
 const BULBS = ['#ff4d4d', '#3ddc84', '#ffd24d', '#4da3ff', '#ff8af0']
 
 /** Points along a sagging wire from (x1, y1) to (x2, y2) */
-function sag(x1: number, y1: number, x2: number, y2: number, dip: number, step: number): [number, number][] {
+export function sag(x1: number, y1: number, x2: number, y2: number, dip: number, step: number): [number, number][] {
   const n = Math.max(2, Math.round(Math.abs(x2 - x1) / step))
   const cx = (x1 + x2) / 2
   const cy = (y1 + y2) / 2 + dip * 2
@@ -24,7 +24,7 @@ function sag(x1: number, y1: number, x2: number, y2: number, dip: number, step: 
   })
 }
 
-function Bulbs({ pts, dark, wire, seed = 0 }: { pts: [number, number][]; dark: boolean; wire?: string; seed?: number }) {
+export function Bulbs({ pts, dark, wire, seed = 0 }: { pts: [number, number][]; dark: boolean; wire?: string; seed?: number }) {
   return (
     <g className={dark ? 'sx-bulbs is-dark' : 'sx-bulbs'}>
       {wire && <path d={wire} fill="none" stroke="rgba(10,14,24,0.55)" strokeWidth="0.35" />}

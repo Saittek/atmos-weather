@@ -1,12 +1,14 @@
 /**
  * A thin landscape strip under the temperature: a city skyline in big cities, grain elevators and
  * fields on the Prairies and Great Plains, rolling hills and trees elsewhere. Colours follow the
- * season and the time of day; city windows light up after dark. On holidays it picks up a small touch
- * (lights, pumpkins, eggs, a flag) and fireworks can go up from behind it.
+ * season and the time of day; city windows light up after dark. A small church with a cross stands
+ * on it all year. On holidays it picks up a small touch (lights, pumpkins, eggs, a flag, the church
+ * lit up) and fireworks can go up from behind it.
  */
 import { useEffect, useId, useState } from 'react'
 import { rnd } from '../scene'
 import { Fireworks } from './Feel'
+import { Church, type ChurchLight } from './Church'
 import { HolidayDecor } from './HolidayDecor'
 import type { HolidayId, Rgb } from './holidays'
 import type { SunPhase } from './sunPhase'
@@ -267,6 +269,9 @@ export function Horizon({
   const [f1, f2] = FIELDS[season]
   const { sil, dim, glow } = shade(phase)
   const dark = phase === 'night' || phase === 'dusk'
+  const churchLight: ChurchLight = holiday === 'christmas' ? (big ? 'christmasBig' : 'christmas') : holiday === 'easter' ? 'easter' : 'none'
+  // Where the church stands: between the farm and the elevators, at the edge of downtown, or by the trees
+  const churchX = urban ? W * 0.1 : plains ? (wide ? W * 0.38 : W * 0.45) : W * 0.62
   const cityTop = (() => {
     if (!urban || !(holiday === 'canada' || holiday === 'july4' || (holiday === 'christmas' && big))) return undefined
     const b = skyline(W, 71, 10, 40, 10, 22, 5).reduce((a, c) => (c.h > a.h ? c : a))
@@ -351,6 +356,8 @@ export function Horizon({
                   big={big}
                 />
               )}
+              {/* the church stands in front of the wires and lights */}
+              <Church x={churchX} dark={dark} light={churchLight} />
             </g>
           </g>
         </svg>
