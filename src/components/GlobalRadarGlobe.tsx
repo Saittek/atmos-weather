@@ -13,11 +13,9 @@ import type { TropicalGlobeData, TropicalStorm } from '../api/types'
 import { formatRadarTime } from '../utils/format'
 import {
   destinationPoint,
-  screenToLatLonOrtho,
   solarElevationSin,
   sublunarPoint,
   subsolarPoint,
-  terminatorLine,
 } from '../utils/sunTerminator'
 import { moonPhase } from '../utils/moon'
 import { useI18n } from '../i18n/I18nProvider'
@@ -61,20 +59,74 @@ const GLOBE_MAX_ZOOM = 6.5
 /** Comfortable full-earth view after tile warm-up. */
 const GLOBE_WORLD_ZOOM = 1.35
 const GLOBE_WORLD_CENTER: [number, number] = [0, 8]
-/** Tile cache — high enough for spin, not so large it thrashs memory/GPU. */
-const GLOBE_TILE_CACHE = 900
+/** Tile cache — enough for a full turn of the globe without holding hundreds of tiles in GPU memory. */
+const GLOBE_TILE_CACHE = 300
+
+/** Spin speed, applied by elapsed time every frame so the turn is smooth at any frame rate (~50 s a turn). */
+const SPIN_DEG_PER_SEC = 7.2
 
 /**
- * Spin: advance every N frames to cut map+overlay work (~half the main-thread cost).
- * Degrees per advance chosen so full rotation stays ~90s at 60fps.
+ * Day/night is a small world image (Web Mercator) that MapLibre drapes over the globe like any
+ * other raster layer: no per-frame work, and it turns with the Earth. Night is a soft navy shade
+ * with a warm twilight glow along the terminator. Redrawn once a minute.
  */
-const SPIN_EVERY_N_FRAMES = 2
-const SPIN_DEG_PER_TICK = 0.24
+const NIGHT_SOURCE = 'globe-night'
+const NIGHT_LAYER = 'globe-night-layer'
+const MERC_MAX_LAT = 85.0511
+const NIGHT_COORDS: [[number, number], [number, number], [number, number], [number, number]] = [
+  [-180, MERC_MAX_LAT],
+  [180, MERC_MAX_LAT],
+  [180, -MERC_MAX_LAT],
+  [-180, -MERC_MAX_LAT],
+]
 
-/** Day/night paint budget (internal buffer long edge). */
-const DN_MAX_EDGE_IDLE = 320
-const DN_MAX_EDGE_SPIN = 200
-const DN_MAX_EDGE_DRAG = 240
+/** Paint the day/night shade for `date` and hand back an object URL for MapLibre's image source. */
+function nightImageUrl(date = new Date()): Promise<string | null> {
+  const W = 512
+  const H = 384
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return Promise.resolve(null)
+  const img = ctx.createImageData(W, H)
+  const d = img.data
+  const sun = subsolarPoint(date)
+  const yMax = Math.log(Math.tan(Math.PI / 4 + (MERC_MAX_LAT * Math.PI) / 360))
+  for (let y = 0; y < H; y++) {
+    // Row → latitude (inverse Web Mercator)
+    const my = yMax * (1 - (2 * (y + 0.5)) / H)
+    const lat = (Math.atan(Math.sinh(my)) * 180) / Math.PI
+    for (let x = 0; x < W; x++) {
+      const lon = -180 + (360 * (x + 0.5)) / W
+      const s = solarElevationSin(lon, lat, sun)
+      if (s > 0.09) continue
+      // 0 by day → 1 by night across roughly ±4° of sun elevation
+      const t = Math.max(0, Math.min(1, (0.07 - s) / 0.14))
+      const night = t * t * (3 - 2 * t)
+      // a warm glow hugging the sunrise / sunset line
+      const glow = Math.exp(-(((s + 0.012) / 0.028) ** 2))
+      const aN = night * 150
+      const aG = glow * 58
+      const a = Math.min(255, aN + aG * (1 - night * 0.6))
+      if (a < 1) continue
+      const wN = aN / (aN + aG || 1)
+      const i = (y * W + x) * 4
+      d[i] = Math.round(4 * wN + 255 * (1 - wN))
+      d[i + 1] = Math.round(12 * wN + 176 * (1 - wN))
+      d[i + 2] = Math.round(40 * wN + 96 * (1 - wN))
+      d[i + 3] = Math.round(a)
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((b) => resolve(b ? URL.createObjectURL(b) : canvas.toDataURL()), 'image/png')
+    } catch {
+      resolve(null)
+    }
+  })
+}
 
 type BasemapId = 'satellite' | 'voyager' | 'light' | 'dark'
 
@@ -155,9 +207,6 @@ interface GlobeProps {
   missionMode?: GlobeMode
   onMissionModeChange?: (mode: GlobeMode) => void
 }
-
-/** Sample longitudes used to pull max-zoom tiles into the cache around the sphere. */
-const WARM_LON_SAMPLES = [0, -90, 90, 180, -45, 45, -135, 135]
 
 /** Global IR / cloud tops (NASA GIBS — no API key). */
 const GIBS_IR_TILES =
@@ -267,11 +316,6 @@ function isFrontOfGlobe(
   return frontCosC(lon, lat, centerLng, centerLat) > margin
 }
 
-function smoothstep01(t: number): number {
-  const x = Math.max(0, Math.min(1, t))
-  return x * x * (3 - 2 * x)
-}
-
 /** Deep space around the globe (not atmospheric sky). */
 function applySpaceSky(map: MapLibreMap) {
   try {
@@ -301,50 +345,6 @@ function applySpaceSky(map: MapLibreMap) {
   }
 }
 
-function waitMs(ms: number): Promise<void> {
-  return new Promise((r) => window.setTimeout(r, ms))
-}
-
-/**
- * Pull highest-detail basemap tiles into MapLibre's cache by briefly visiting
- * max zoom at sample longitudes, then return to the world view.
- */
-async function warmGlobeTiles(
-  map: MapLibreMap,
-  cancelled: () => boolean,
-  onHint?: (s: string) => void,
-): Promise<void> {
-  const warmZoom = Math.min(map.getMaxZoom(), GLOBE_MAX_ZOOM)
-  onHint?.('Loading high-detail Earth…') // caller passes te() when used
-  // First: max zoom at home longitude so local tiles fill immediately
-  map.jumpTo({ center: GLOBE_WORLD_CENTER, zoom: warmZoom, bearing: 0, pitch: 0 })
-  await waitMs(280)
-  if (cancelled()) return
-
-  for (let i = 0; i < WARM_LON_SAMPLES.length; i++) {
-    if (cancelled()) return
-    onHint?.(`Caching Earth tiles ${i + 1}/${WARM_LON_SAMPLES.length}…`)
-    map.jumpTo({
-      center: [WARM_LON_SAMPLES[i], 8],
-      zoom: warmZoom,
-      bearing: 0,
-      pitch: 0,
-    })
-    // Let the tile pipeline request + decode a frame of high-zoom imagery
-    await waitMs(160)
-  }
-  if (cancelled()) return
-
-  // Settle on full-earth view — high-zoom tiles remain in maxTileCacheSize
-  map.jumpTo({
-    center: GLOBE_WORLD_CENTER,
-    zoom: GLOBE_WORLD_ZOOM,
-    bearing: 0,
-    pitch: 0,
-  })
-  await waitMs(200)
-}
-
 export function GlobalRadarGlobe({
   missionMode: missionModeProp,
   onMissionModeChange,
@@ -354,9 +354,6 @@ export function GlobalRadarGlobe({
   const modeLayers0 = layersForMode(missionModeProp ?? prefs0.mode)
   const containerRef = useRef<HTMLDivElement>(null)
   const trackSvgRef = useRef<SVGSVGElement>(null)
-  const dayNightCanvasRef = useRef<HTMLCanvasElement>(null)
-  /** Offscreen buffer for smooth day/night upscale (reused). */
-  const dayNightBufRef = useRef<HTMLCanvasElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
 
   const framesRef = useRef<RadarFrame[]>([])
@@ -373,12 +370,20 @@ export function GlobalRadarGlobe({
   const sunBodyRef = useRef<HTMLDivElement>(null)
   const moonBodyRef = useRef<HTMLDivElement>(null)
   const showBodiesRef = useRef(true)
-  const starsRef = useRef<{ x: number; y: number; r: number; a: number }[] | null>(null)
+  /** Stars + space wash drawn once per size; each repaint just copies this and cuts the Earth out */
+  const starLayerRef = useRef<HTMLCanvasElement | null>(null)
+  /** Size + Earth disk of the last starfield paint: skip repainting while only the longitude changes */
+  const starKeyRef = useRef('')
+  /** Earth disk on screen depends only on zoom / pitch / bearing / size, not on where the globe is turned */
+  const diskCacheRef = useRef<{ key: string; cx: number; cy: number; R: number } | null>(null)
+  /** Sun / Moon positions change slowly: recompute at most every 20 s */
+  const bodiesCacheRef = useRef<{ t: number; sun: { lon: number; lat: number }; moon: { lon: number; lat: number }; phase: ReturnType<typeof moonPhase> } | null>(null)
 
   /** Prevent overlapping radar swaps (main flicker source). */
   const radarBusyRef = useRef(false)
   const radarKeyRef = useRef<string | null>(null)
   const radarQueuedRef = useRef<number | null>(null)
+  const radarRetryRef = useRef(false)
 
   const playTimerRef = useRef<number | null>(null)
   const spinRafRef = useRef<number | null>(null)
@@ -387,10 +392,7 @@ export function GlobalRadarGlobe({
   const userInteractingRef = useRef(false)
   const interactEndTimerRef = useRef<number | null>(null)
   const overlayRafRef = useRef<number | null>(null)
-  /** Separate throttle for expensive day/night (storms SVG stays more responsive). */
-  const dayNightRafRef = useRef<number | null>(null)
-  const dayNightLastPaintRef = useRef(0)
-  const spinFrameRef = useRef(0)
+  const spinLastRef = useRef(0)
   const basemapIdRef = useRef<BasemapId>('satellite')
   const swappingBasemapRef = useRef(false)
   const mountedRef = useRef(true)
@@ -660,6 +662,15 @@ export function GlobalRadarGlobe({
     const center = map.getCenter()
     const cLng = center.lng
     const cLat = center.lat
+    // The disk's place and size on screen don't change as the globe turns, only with the camera:
+    // reuse it instead of ~500 projections every frame while spinning
+    // (Only once the globe projection is on: before that the map is still flat.)
+    const proj = (map.getProjection?.() as { type?: unknown } | undefined)?.type
+    const key = readyRef.current
+      ? `${String(proj)}|${map.getZoom().toFixed(4)}|${map.getPitch().toFixed(2)}|${map.getBearing().toFixed(2)}|${cssW}x${cssH}|${Math.round(cLat * 4)}`
+      : ''
+    const hit = diskCacheRef.current
+    if (key && hit && hit.key === key) return { cx: hit.cx, cy: hit.cy, R: hit.R, cLng, cLat, cssW, cssH }
     const centerPt = map.project([cLng, cLat])
     // The camera sees the globe in perspective, so its visible edge (the silhouette) is closer
     // than 90° from the centre, and points beyond it project back *inside* the disk. Walk out
@@ -695,6 +706,7 @@ export function GlobalRadarGlobe({
       Rcss = Math.max(...edge.map((p) => Math.hypot(p.x - cx, p.y - cy)))
     }
     if (!(Rcss > 12)) Rcss = Math.min(cssW, cssH) * 0.42
+    if (key) diskCacheRef.current = { key, cx, cy, R: Rcss * 1.01 }
     return { cx, cy, R: Rcss * 1.01, cLng, cLat, cssW, cssH }
   }, [])
 
@@ -710,62 +722,68 @@ export function GlobalRadarGlobe({
     const w = mapCanvas?.clientWidth || canvas.clientWidth || window.innerWidth || 1
     const h = mapCanvas?.clientHeight || canvas.clientHeight || window.innerHeight || 1
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-      canvas.width = Math.floor(w * dpr)
-      canvas.height = Math.floor(h * dpr)
+    const pw = Math.floor(w * dpr)
+    const ph = Math.floor(h * dpr)
+    let disk: { cx: number; cy: number; R: number } | null = null
+    if (map && readyRef.current) {
+      try {
+        disk = earthDiskPx(map)
+      } catch {
+        disk = null
+      }
+    }
+    // Nothing on screen changed (e.g. the globe is just turning): keep the last paint
+    const key = `${pw}x${ph}|${disk ? `${disk.cx.toFixed(1)},${disk.cy.toFixed(1)},${disk.R.toFixed(1)}` : '-'}`
+    if (key === starKeyRef.current && canvas.width === pw && canvas.height === ph) return
+    starKeyRef.current = key
+
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw
+      canvas.height = ph
       canvas.style.width = `${w}px`
       canvas.style.height = `${h}px`
-      starsRef.current = null
+    }
+    // Stars and the soft space wash, drawn once per size
+    let layer = starLayerRef.current
+    if (!layer || layer.width !== pw || layer.height !== ph) {
+      layer = document.createElement('canvas')
+      layer.width = pw
+      layer.height = ph
+      const lctx = layer.getContext('2d')
+      if (!lctx) return
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const g = lctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.15, w * 0.5, h * 0.5, Math.max(w, h) * 0.7)
+      g.addColorStop(0, 'rgba(8, 14, 36, 0)')
+      g.addColorStop(0.45, 'rgba(4, 8, 22, 0.35)')
+      g.addColorStop(1, 'rgba(1, 2, 10, 0.72)')
+      lctx.fillStyle = g
+      lctx.fillRect(0, 0, w, h)
+      const n = Math.floor((w * h) / 1400)
+      for (let i = 0; i < n; i++) {
+        const r = Math.random() < 0.1 ? 1.5 + Math.random() * 1.4 : 0.45 + Math.random() * 1.0
+        lctx.beginPath()
+        lctx.fillStyle = `rgba(235, 242, 255, ${(0.45 + Math.random() * 0.55).toFixed(2)})`
+        lctx.arc(Math.random() * w, Math.random() * h, r, 0, Math.PI * 2)
+        lctx.fill()
+      }
+      starLayerRef.current = layer
     }
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, w, h)
-
-    // Soft space wash outside the planet
-    const g = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.15, w * 0.5, h * 0.5, Math.max(w, h) * 0.7)
-    g.addColorStop(0, 'rgba(8, 14, 36, 0)')
-    g.addColorStop(0.45, 'rgba(4, 8, 22, 0.35)')
-    g.addColorStop(1, 'rgba(1, 2, 10, 0.72)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, w, h)
-
-    if (!starsRef.current) {
-      const n = Math.floor((w * h) / 1400)
-      const stars: { x: number; y: number; r: number; a: number }[] = []
-      for (let i = 0; i < n; i++) {
-        stars.push({
-          x: Math.random() * w,
-          y: Math.random() * h,
-          r: Math.random() < 0.1 ? 1.5 + Math.random() * 1.4 : 0.45 + Math.random() * 1.0,
-          a: 0.45 + Math.random() * 0.55,
-        })
-      }
-      starsRef.current = stars
-    }
-    for (const s of starsRef.current) {
-      ctx.beginPath()
-      ctx.fillStyle = `rgba(235, 242, 255, ${s.a})`
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, pw, ph)
+    ctx.drawImage(layer, 0, 0)
 
     // Cut out Earth so stars don't sit on continents
-    if (map && readyRef.current) {
-      try {
-        const disk = earthDiskPx(map)
-        ctx.save()
-        ctx.globalCompositeOperation = 'destination-out'
-        // Must be fully opaque: destination-out only erases as much as the fill's alpha, and the
-        // last fill colour used was a semi-transparent star, which left stars showing on the Earth
-        ctx.fillStyle = '#000'
-        ctx.beginPath()
-        ctx.arc(disk.cx, disk.cy, disk.R, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.restore()
-      } catch {
-        /* ignore */
-      }
+    if (disk) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.globalCompositeOperation = 'destination-out'
+      // Must be fully opaque: destination-out only erases as much as the fill's alpha
+      ctx.fillStyle = '#000'
+      ctx.beginPath()
+      ctx.arc(disk.cx, disk.cy, disk.R, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.globalCompositeOperation = 'source-over'
     }
   }, [earthDiskPx])
 
@@ -786,9 +804,13 @@ export function GlobalRadarGlobe({
         return
       }
 
-      const sun = subsolarPoint(date)
-      const moon = sublunarPoint(date)
-      const phase = moonPhase(date)
+      const t = date.getTime()
+      let bodies = bodiesCacheRef.current
+      if (!bodies || Math.abs(t - bodies.t) > 20_000) {
+        bodies = { t, sun: subsolarPoint(date), moon: sublunarPoint(date), phase: moonPhase(date) }
+        bodiesCacheRef.current = bodies
+      }
+      const { sun, moon, phase } = bodies
       const disk = earthDiskPx(map)
 
       const place = (
@@ -857,8 +879,10 @@ export function GlobalRadarGlobe({
         el.style.transform = `translate3d(${Math.round(x - size / 2)}px, ${Math.round(y - size / 2)}px, 0)`
         // Keep above Earth disk while visible beside it
         el.style.zIndex = cosC > occludeCos + 0.08 ? '8' : '5'
-        el.title = title
-        el.setAttribute('aria-label', title)
+        if (el.title !== title) {
+          el.title = title
+          el.setAttribute('aria-label', title)
+        }
         if (kind === 'moon') {
           el.style.setProperty('--moon-illum', String(phase.illumination / 100))
           el.dataset.waxing = phase.phase < 0.5 ? '1' : '0'
@@ -885,242 +909,73 @@ export function GlobalRadarGlobe({
     [earthDiskPx],
   )
 
-  /**
-   * Fast day/night:
-   * - World view: orthographic sphere math (no map.unproject — huge win while spinning)
-   * - Zoomed in: sparse unproject only (low buffer, no re-project test)
-   */
-  const paintDayNight = useCallback((map: MapLibreMap, date = new Date()) => {
-    const canvas = dayNightCanvasRef.current
-    if (!canvas) return
-    const mapCanvas = map.getCanvas()
-    const cssW = mapCanvas.clientWidth || mapCanvas.width
-    const cssH = mapCanvas.clientHeight || mapCanvas.height
-    if (cssW < 2 || cssH < 2) return
+  /** Object URL of the day/night image currently on the map (revoked when replaced). */
+  const nightUrlRef = useRef<string | null>(null)
+  const nightBusyRef = useRef(false)
 
-    if (!showDayNightRef.current) {
-      canvas.style.display = 'none'
-      return
-    }
-    canvas.style.display = ''
-
-    const spinning = spinningRef.current && !userInteractingRef.current
-    const dragging = userInteractingRef.current
-    const maxEdge = spinning
-      ? DN_MAX_EDGE_SPIN
-      : dragging
-        ? DN_MAX_EDGE_DRAG
-        : DN_MAX_EDGE_IDLE
-    const scale = Math.min(1, maxEdge / Math.max(cssW, cssH))
-    const sw = Math.max(2, Math.round(cssW * scale))
-    const sh = Math.max(2, Math.round(cssH * scale))
-
-    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5)
-    const outW = Math.round(cssW * dpr)
-    const outH = Math.round(cssH * dpr)
-    if (canvas.width !== outW || canvas.height !== outH) {
-      canvas.width = outW
-      canvas.height = outH
-    }
-    canvas.style.width = `${cssW}px`
-    canvas.style.height = `${cssH}px`
-
-    const ctx = canvas.getContext('2d', { alpha: true })
-    if (!ctx) return
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, outW, outH)
-
-    const center = map.getCenter()
-    const cLng = center.lng
-    const cLat = center.lat
-    const zoom = map.getZoom()
-    const centerPt = map.project([cLng, cLat])
-    const sun = subsolarPoint(date)
-
-    // Estimate disk radius (max of sparse limb samples)
-    let Rcss = 0
-    for (let b = 0; b < 360; b += 30) {
-      const [lon, lat] = destinationPoint(cLng, cLat, 89.2, b)
-      if (frontCosC(lon, lat, cLng, cLat) <= -0.05) continue
-      const p = map.project([lon, lat])
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue
-      const d = Math.hypot(p.x - centerPt.x, p.y - centerPt.y)
-      if (d > Rcss && d < Math.hypot(cssW, cssH) * 1.15) Rcss = d
-    }
-    if (Rcss < 12) Rcss = Math.min(cssW, cssH) * 0.42
-    Rcss *= 1.015
-
-    // Full-disk on screen → pure math orthographic (fast). Zoomed → unproject path.
-    const useOrtho = zoom <= 2.55 && Rcss < Math.max(cssW, cssH) * 0.7
-
-    let buf = dayNightBufRef.current
-    if (!buf) {
-      buf = document.createElement('canvas')
-      dayNightBufRef.current = buf
-    }
-    if (buf.width !== sw || buf.height !== sh) {
-      buf.width = sw
-      buf.height = sh
-    }
-    const bctx = buf.getContext('2d', { alpha: true })
-    if (!bctx) return
-    const img = bctx.createImageData(sw, sh)
-    const data = img.data
-
-    const sx = sw / cssW
-    const sy = sh / cssH
-    const termSoft = 0.07
-    const maxA = 175
-    const limbSoft = 0.05
-
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < sw; x++) {
-        const cssX = (x + 0.5) / sx
-        const cssY = (y + 0.5) / sy
-        let lon: number
-        let lat: number
-        let limbA = 1
-
-        if (useOrtho) {
-          const hit = screenToLatLonOrtho(
-            cssX,
-            cssY,
-            centerPt.x,
-            centerPt.y,
-            Rcss,
-            cLng,
-            cLat,
-          )
-          if (!hit) continue
-          lon = hit.lon
-          lat = hit.lat
-          limbA = hit.limb
-        } else {
-          let ll: { lng: number; lat: number }
-          try {
-            ll = map.unproject([cssX, cssY])
-          } catch {
-            continue
-          }
-          if (!Number.isFinite(ll.lng) || !Number.isFinite(ll.lat)) continue
-          const cosC = frontCosC(ll.lng, ll.lat, cLng, cLat)
-          if (cosC <= 0) continue
-          limbA = cosC >= limbSoft ? 1 : smoothstep01(cosC / limbSoft)
-          lon = ll.lng
-          lat = ll.lat
-        }
-
-        const sinEl = solarElevationSin(lon, lat, sun)
-        let nightA = 0
-        if (sinEl <= -termSoft) nightA = 1
-        else if (sinEl < termSoft) {
-          nightA = smoothstep01((termSoft - sinEl) / (2 * termSoft))
-        } else continue
-
-        const a = Math.round(maxA * nightA * limbA)
-        if (a < 1) continue
-        const i = (y * sw + x) * 4
-        data[i] = 4
-        data[i + 1] = 12
-        data[i + 2] = 40
-        data[i + 3] = a
-      }
-    }
-    bctx.putImageData(img, 0, 0)
-
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = spinning ? 'low' : 'high'
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.drawImage(buf, 0, 0, sw, sh, 0, 0, cssW, cssH)
-
-    // Terminator stroke (lighter while spinning — no shadow blur)
-    const termSamples = spinning ? 96 : 160
-    const term = terminatorLine(date, termSamples)
-    ctx.strokeStyle = 'rgba(253, 230, 138, 0.9)'
-    ctx.lineWidth = 1.75
-    ctx.lineJoin = 'round'
-    ctx.lineCap = 'round'
-    if (!spinning) {
-      ctx.shadowColor = 'rgba(251, 191, 36, 0.35)'
-      ctx.shadowBlur = 3
-    }
-    ctx.beginPath()
-    let pen = false
-    let prevX = 0
-    let prevY = 0
-    const jumpLim = Math.max(40, Rcss * 0.4)
-    for (const [lon, lat] of term) {
-      if (frontCosC(lon, lat, cLng, cLat) <= 0.03) {
-        pen = false
-        continue
-      }
-      const p = map.project([lon, lat])
-      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
-        pen = false
-        continue
-      }
-      if (useOrtho) {
-        const d = Math.hypot(p.x - centerPt.x, p.y - centerPt.y)
-        if (d > Rcss + 4) {
-          pen = false
-          continue
-        }
-      }
-      if (pen && Math.hypot(p.x - prevX, p.y - prevY) > jumpLim) pen = false
-      if (!pen) ctx.moveTo(p.x, p.y)
-      else ctx.lineTo(p.x, p.y)
-      pen = true
-      prevX = p.x
-      prevY = p.y
-    }
-    ctx.stroke()
-    ctx.shadowBlur = 0
-
-    // Sun is drawn as a 3D space body outside Earth — not on the surface.
-
-    dayNightLastPaintRef.current = performance.now()
-  }, [])
-
-  /** Throttled day/night — spin ~10–12 fps shade; idle ~full rate on settle. */
-  const scheduleDayNight = useCallback(
-    (force = false) => {
-      if (!showDayNightRef.current) {
-        const c = dayNightCanvasRef.current
-        if (c) c.style.display = 'none'
+  /** Add, refresh, show or hide the day/night layer, kept under eclipse paths, IR, radar and labels. */
+  const syncNightLayers = useCallback((map: MapLibreMap, visible: boolean) => {
+    if (swappingBasemapRef.current) return
+    try {
+      if (!visible) {
+        if (map.getLayer(NIGHT_LAYER)) map.setLayoutProperty(NIGHT_LAYER, 'visibility', 'none')
         return
       }
-      if (dayNightRafRef.current != null && !force) return
-      const minGap =
-        spinningRef.current && !userInteractingRef.current
-          ? 90
-          : userInteractingRef.current
-            ? 55
-            : 28
-      const run = () => {
-        dayNightRafRef.current = null
-        const map = mapRef.current
-        if (!map) return
-        const now = performance.now()
-        if (!force && now - dayNightLastPaintRef.current < minGap) {
-          dayNightRafRef.current = window.requestAnimationFrame(run)
-          return
-        }
-        try {
-          paintDayNight(map)
-        } catch {
-          /* ignore */
-        }
+    } catch {
+      return
+    }
+    if (nightBusyRef.current) return
+    nightBusyRef.current = true
+    void nightImageUrl(new Date()).then((url) => {
+      nightBusyRef.current = false
+      if (!url) return
+      const m = mapRef.current
+      if (!m || m !== map || swappingBasemapRef.current || !showDayNightRef.current) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        return
       }
-      dayNightRafRef.current = window.requestAnimationFrame(run)
-    },
-    [paintDayNight],
-  )
+      try {
+        const src = m.getSource(NIGHT_SOURCE) as maplibregl.ImageSource | undefined
+        if (!src) {
+          m.addSource(NIGHT_SOURCE, { type: 'image', url, coordinates: NIGHT_COORDS })
+        } else {
+          src.updateImage({ url, coordinates: NIGHT_COORDS })
+        }
+        if (!m.getLayer(NIGHT_LAYER)) {
+          const before = [ECLIPSE_PARTIAL_FILL, IR_LAYER, RADAR_ID, 'labels'].find((id) => m.getLayer(id))
+          m.addLayer(
+            {
+              id: NIGHT_LAYER,
+              type: 'raster',
+              source: NIGHT_SOURCE,
+              paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+            },
+            before,
+          )
+        } else m.setLayoutProperty(NIGHT_LAYER, 'visibility', 'visible')
+        const old = nightUrlRef.current
+        nightUrlRef.current = url
+        // Let MapLibre finish loading the new image before freeing the old one
+        if (old && old.startsWith('blob:')) window.setTimeout(() => URL.revokeObjectURL(old), 5000)
+      } catch (e) {
+        console.warn('[globe] day/night layer', e)
+      }
+    })
+  }, [])
+
+  const removeNightLayers = useCallback((map: MapLibreMap) => {
+    try {
+      if (map.getLayer(NIGHT_LAYER)) map.removeLayer(NIGHT_LAYER)
+      if (map.getSource(NIGHT_SOURCE)) map.removeSource(NIGHT_SOURCE)
+    } catch {
+      /* ignore */
+    }
+  }, [])
 
   /**
    * Storm SVG overlay (cheap). Day/night is scheduled separately + throttled.
    */
   const scheduleOverlay = useCallback(() => {
-    scheduleDayNight(false)
     if (overlayRafRef.current != null) return
     overlayRafRef.current = window.requestAnimationFrame(() => {
       overlayRafRef.current = null
@@ -1313,7 +1168,7 @@ export function GlobalRadarGlobe({
         el.style.transition = 'opacity 0.12s linear'
       }
     })
-  }, [scheduleDayNight, updateCelestialBodies, paintStarfield])
+  }, [updateCelestialBodies, paintStarfield])
 
   const placeMarkers = useCallback(
     (map: MapLibreMap, data: TropicalGlobeData, visible: boolean) => {
@@ -1362,7 +1217,18 @@ export function GlobalRadarGlobe({
     const map = mapRef.current
     const list = framesRef.current
     if (!map || !readyRef.current || !list.length || swappingBasemapRef.current) return
-    if (!map.isStyleLoaded()) return
+    if (!map.isStyleLoaded()) {
+      // Sources still loading (e.g. right after a map-style switch): apply the latest frame once
+      // the map settles instead of dropping it, which used to leave the radar off after a switch
+      if (!radarRetryRef.current) {
+        radarRetryRef.current = true
+        map.once('idle', () => {
+          radarRetryRef.current = false
+          if (mapRef.current === map) applyFrame(frameIdxRef.current, force)
+        })
+      }
+      return
+    }
 
     const safeIdx = Math.max(0, Math.min(idx, list.length - 1))
     const frame = list[safeIdx]
@@ -1456,35 +1322,24 @@ export function GlobalRadarGlobe({
   }, [])
 
   /**
-   * Equatorial spin: advance longitude while keeping the user's latitude.
-   * Pauses while the user is dragging / zooming so you can still move around.
-   * Advances every N frames to cut map re-renders + overlay work roughly in half.
+   * Equatorial spin: advance longitude by elapsed time every frame (smooth at 60 or 120 Hz, and the
+   * same speed if frames drop), keeping the user's latitude. Pauses while the user drags or zooms.
    */
   const startSpin = useCallback(() => {
     stopSpin()
-    spinFrameRef.current = 0
-    const tick = () => {
+    spinLastRef.current = performance.now()
+    const tick = (now: number) => {
       if (!spinningRef.current) {
         spinRafRef.current = null
         return
       }
       const map = mapRef.current
-      spinFrameRef.current += 1
-      // Skip frames while the user is dragging/zooming so spin doesn't fight the camera
-      if (
-        map &&
-        !swappingBasemapRef.current &&
-        !userInteractingRef.current &&
-        spinFrameRef.current % SPIN_EVERY_N_FRAMES === 0
-      ) {
+      const dt = Math.min(0.05, Math.max(0, (now - spinLastRef.current) / 1000))
+      spinLastRef.current = now
+      if (map && !swappingBasemapRef.current && !userInteractingRef.current && dt > 0) {
         try {
           const c = map.getCenter()
-          const lon = normalizeLon(c.lng - SPIN_DEG_PER_TICK)
-          map.jumpTo({
-            center: [lon, c.lat],
-            bearing: 0,
-            pitch: 0,
-          })
+          map.jumpTo({ center: [normalizeLon(c.lng - SPIN_DEG_PER_SEC * dt), c.lat], bearing: 0, pitch: 0 })
         } catch {
           /* ignore */
         }
@@ -1552,9 +1407,9 @@ export function GlobalRadarGlobe({
     const map = new maplibregl.Map({
       container: el,
       style: buildStyle(initial),
-      // Boot at max zoom so first tiles requested are highest detail
+      // Boot straight at the whole-Earth view: only the tiles you can see are fetched
       center: GLOBE_WORLD_CENTER,
-      zoom: GLOBE_MAX_ZOOM,
+      zoom: GLOBE_WORLD_ZOOM,
       minZoom: GLOBE_MIN_ZOOM,
       maxZoom: GLOBE_MAX_ZOOM,
       pitch: 0,
@@ -1593,11 +1448,10 @@ export function GlobalRadarGlobe({
     }
     const markInteractEnd = () => {
       if (interactEndTimerRef.current != null) window.clearTimeout(interactEndTimerRef.current)
-      // Brief delay so inertia / wheel settle before spin resumes; then HQ day/night
+      // Brief delay so inertia / wheel settle before spin resumes
       interactEndTimerRef.current = window.setTimeout(() => {
         userInteractingRef.current = false
         interactEndTimerRef.current = null
-        scheduleDayNight(true)
       }, 180)
     }
     map.on('dragstart', markInteractStart)
@@ -1681,8 +1535,9 @@ export function GlobalRadarGlobe({
         }
         applySpaceSky(map)
         paintStarfield()
+        syncNightLayers(map, showDayNightRef.current)
 
-        // Interactive ASAP at world view (defer expensive full-sphere tile warm)
+        // Interactive ASAP at world view
         map.jumpTo({
           center: GLOBE_WORLD_CENTER,
           zoom: GLOBE_WORLD_ZOOM,
@@ -1722,13 +1577,6 @@ export function GlobalRadarGlobe({
         applyFrame(radar.nowIndex, true)
         setLoadHint(te('globe.ready'))
         setLoading(false)
-
-        // Background tile warm (detail when zooming) — non-blocking
-        void warmGlobeTiles(map, () => cancelled, () => {
-          /* quiet */
-        }).catch(() => {
-          /* optional */
-        })
 
         setLoadHint(te('globe.loadingTropical'))
         try {
@@ -1788,12 +1636,14 @@ export function GlobalRadarGlobe({
 
     void boot()
 
-    // Keep Sun/Moon in real time (positions drift slowly; 30s is fine)
+    // Keep Sun/Moon in real time (positions drift slowly; 30s is fine); day/night every 60 s
+    let ticks = 0
     const bodyTimer = window.setInterval(() => {
       const m = mapRef.current
       if (m && readyRef.current) {
         try {
           updateCelestialBodies(m)
+          if (++ticks % 2 === 0 && showDayNightRef.current) syncNightLayers(m, true)
         } catch {
           /* ignore */
         }
@@ -1816,10 +1666,6 @@ export function GlobalRadarGlobe({
       if (interactEndTimerRef.current != null) {
         window.clearTimeout(interactEndTimerRef.current)
         interactEndTimerRef.current = null
-      }
-      if (dayNightRafRef.current != null) {
-        window.cancelAnimationFrame(dayNightRafRef.current)
-        dayNightRafRef.current = null
       }
       try {
         map.off('move', onMove)
@@ -1854,6 +1700,8 @@ export function GlobalRadarGlobe({
       }
       map.remove()
       mapRef.current = null
+      if (nightUrlRef.current?.startsWith('blob:')) URL.revokeObjectURL(nightUrlRef.current)
+      nightUrlRef.current = null
       radarKeyRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
@@ -1966,8 +1814,10 @@ export function GlobalRadarGlobe({
 
   useEffect(() => {
     showDayNightRef.current = showDayNight
-    scheduleDayNight(true)
-  }, [showDayNight, scheduleDayNight])
+    const map = mapRef.current
+    if (!map || !readyRef.current) return
+    syncNightLayers(map, showDayNight)
+  }, [showDayNight, syncNightLayers])
 
   useEffect(() => {
     showBodiesRef.current = showBodies
@@ -2028,6 +1878,7 @@ export function GlobalRadarGlobe({
 
     try {
       removeEclipseLayers(map)
+      removeNightLayers(map)
       if (map.getLayer(IR_LAYER)) map.removeLayer(IR_LAYER)
       if (map.getSource(IR_SOURCE)) map.removeSource(IR_SOURCE)
       if (map.getLayer(RADAR_ID)) map.removeLayer(RADAR_ID)
@@ -2075,6 +1926,7 @@ export function GlobalRadarGlobe({
     }
 
     swappingBasemapRef.current = false
+    syncNightLayers(map, showDayNightRef.current)
     applyFrame(frameIdxRef.current, true)
     if (showIR) {
       try {
@@ -2107,7 +1959,7 @@ export function GlobalRadarGlobe({
     scheduleOverlay()
     if (wasSpinning) setSpinning(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- showLabels/showIR at swap time
-  }, [basemapId, applyFrame, scheduleOverlay, showLabels, showIR, removeEclipseLayers, syncEclipseLayers])
+  }, [basemapId, applyFrame, scheduleOverlay, showLabels, showIR, removeEclipseLayers, syncEclipseLayers, removeNightLayers, syncNightLayers])
 
   useEffect(() => {
     if (!optionsOpen) return
@@ -2165,11 +2017,6 @@ export function GlobalRadarGlobe({
         className="globe-canvas"
         role="img"
         aria-label={te('globe.title')}
-      />
-      <canvas
-        ref={dayNightCanvasRef}
-        className="globe-daynight-canvas"
-        aria-hidden="true"
       />
       {/* Sun & Moon as 3D-style spheres out in space (not on the surface) */}
       <div
