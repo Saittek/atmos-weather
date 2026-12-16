@@ -1,7 +1,7 @@
 /**
  * Light holiday touches for the sky and the horizon: New Year's, Valentine's Day, Easter, Canada Day,
  * the Fourth of July, Halloween and Christmas. Dates are read in the place's own time zone, and each
- * touch only shows on or right around the day itself.
+ * touch only shows on or right around the day itself (Christmas lights stay up all December).
  */
 import type { WeatherData } from '../../api/types'
 import { localParts } from './sunPhase'
@@ -15,6 +15,10 @@ export interface Holiday {
   chip: { icon: string; text: string } | null
   /** Fireworks going off behind the horizon right now, in these colours */
   fireworks: Rgb[] | null
+  /** Christmas Eve and Christmas Day: extra lights on the horizon */
+  big?: boolean
+  /** Christmas Eve night: a sleigh crosses the sky now and then */
+  sleigh?: boolean
 }
 
 export const PARTY: Rgb[] = [
@@ -97,10 +101,12 @@ export function holidayAt(w: WeatherData, now: number, countryCode: string | und
 
   if (m === 10 && (d === 30 || d === 31)) return { id: 'halloween', chip: d === 31 ? { icon: '🎃', text: 'Happy Halloween' } : null, fireworks: null }
 
-  // Christmas lights go up a few days ahead and come down after Boxing Day
-  if (m === 12 && d >= 20 && d <= 26) {
+  // Christmas lights stay up all of December (New Year's Eve takes over on the 31st), with extra
+  // lights on Christmas Eve and Christmas Day and a sleigh crossing the sky on Christmas Eve night
+  if (m === 12 && d <= 30) {
     const chip = d === 24 ? { icon: '🎄', text: 'Christmas Eve' } : d === 25 ? { icon: '🎄', text: 'Merry Christmas' } : null
-    return { id: 'christmas', chip, fireworks: null }
+    const sleigh = dark && ((d === 24 && h >= 16) || (d === 25 && h < 5))
+    return { id: 'christmas', chip, fireworks: null, big: d === 24 || d === 25, sleigh }
   }
   return null
 }

@@ -141,6 +141,15 @@
 }
 @keyframes sx-bat-flap { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
 
+/* Christmas Eve: the sleigh crosses the sky, then is gone for a while */
+.sx-sleigh { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 158px); width: 76px; height: 19px; color: #06070d; animation: sx-sleigh 48s linear infinite; animation-delay: -38s; }
+.sx-sleigh svg { display: block; width: 100%; height: 100%; fill: #06070d; overflow: visible; }
+@keyframes sx-sleigh {
+  0% { transform: translate(-90px, 34px) rotate(-6deg); }
+  36% { transform: translate(calc(100vw + 20px), -26px) rotate(-6deg); }
+  36.1%, 100% { transform: translate(calc(100vw + 90px), -30px) rotate(-6deg); }
+}
+
 /* Valentine's Day: pink-tinted stars, a heart constellation at night, a contrail heart by day */
 .sx-sky.hol-valentine .sx-star { background: #ffd0e4; box-shadow: 0 0 3px rgba(255, 150, 200, 0.8); }
 .sx-heartstars, .sx-contrail { position: absolute; pointer-events: none; }
@@ -150,13 +159,14 @@
 @keyframes sx-contrail { from { transform: translateX(0) rotate(-4deg); opacity: 0.4; } to { transform: translateX(-16px) rotate(3deg); opacity: 0.26; } }
 @media (min-width: 1024px) {
   .sx-heartstars, .sx-contrail { top: 96px; right: calc(max(40px, (100vw - 1160px) / 2) + 230px); }
+  .sx-sleigh { top: 70px; }
   .sx-bat.is-0 { top: 40px; }
   .sx-bat.is-1 { top: 120px; }
   .sx-bat.is-2 { top: 200px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sx-bulb-tw, .sx-flag, .sx-bat, .sx-bat svg, .sx-heartstar, .sx-contrail,
+  .sx-bulb-tw, .sx-flag, .sx-bat, .sx-bat svg, .sx-sleigh, .sx-heartstar, .sx-contrail,
   .sx-city-tw, .sx-city-beacon, .sx-aurora i, .sx-heat, .sx-glassdrops i, .sx-sun.has-halo::after, .sx-moon.has-halo::after { animation: none !important; }
   .sx-frost { animation: none; }
 }

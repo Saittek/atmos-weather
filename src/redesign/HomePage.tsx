@@ -655,6 +655,7 @@ export function HomePage() {
         aurora={auroraLevel}
         heat={heat}
         holiday={effectsOn ? holiday?.id : null}
+        sleigh={effectsOn && Boolean(holiday?.sleigh)}
         halo={Boolean(seasonEvent) && !preview}
         south={(weather?.latitude ?? 1) < 0}
       />
@@ -803,6 +804,7 @@ export function HomePage() {
                 urban={urban}
                 holiday={effectsOn ? holiday?.id : null}
                 fireworks={effectsOn ? holiday?.fireworks : null}
+                big={Boolean(holiday?.big)}
               />
             )}
 

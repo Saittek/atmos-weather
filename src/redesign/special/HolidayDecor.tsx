@@ -70,6 +70,22 @@ function XmasTree({ x, h, dark }: { x: number; h: number; dark: boolean }) {
   )
 }
 
+/** Strands of lights fanned down from a peak, like the lit trees on Prairie elevators and towers */
+function LightTree({ peakX, peakY, baseY, half, dark }: { peakX: number; peakY: number; baseY: number; half: number; dark: boolean }) {
+  const strands = [-1, -0.5, 0, 0.5, 1]
+  const pts = strands.flatMap((k) => sag(peakX, peakY, peakX + half * k, baseY, 0, 2.6))
+  return (
+    <g>
+      <Bulbs pts={pts} dark={dark} seed={4} />
+      <path
+        className={dark ? 'sx-star-top is-dark' : 'sx-star-top'}
+        d={`M${peakX} ${peakY - 3.4} l.9 1.9 2.1 .25 -1.55 1.45 .42 2.1 -1.87 -1.08 -1.87 1.08 .42 -2.1 -1.55 -1.45 2.1 -.25Z`}
+        fill="#ffd54d"
+      />
+    </g>
+  )
+}
+
 function Pumpkin({ x, s = 1, dark }: { x: number; s?: number; dark: boolean }) {
   const rx = 3.4 * s
   const ry = 2.6 * s
@@ -189,6 +205,7 @@ export function HolidayDecor({
   dark,
   bare,
   cityTop,
+  big = false,
 }: {
   holiday: HolidayId
   layout: Layout
@@ -197,8 +214,10 @@ export function HolidayDecor({
   dark: boolean
   /** Bare winter trees: no blossoms */
   bare: boolean
-  /** City: the tallest front tower, for the flag */
-  cityTop?: { x: number; y: number }
+  /** City: the tallest front tower, for the flag and the Christmas Eve lights */
+  cityTop?: { x: number; y: number; w?: number }
+  /** Christmas Eve and Christmas Day: extra lights */
+  big?: boolean
 }) {
   const farms = layout === 'plains' ? [W * 0.17, ...(wide ? [W * 0.48] : [])] : []
   const glow = (
@@ -222,9 +241,12 @@ export function HolidayDecor({
             <g key={x}>
               {/* lights along the farmhouse roof */}
               <Bulbs pts={[...sag(x + 34, G - 7, x + 39, G - 12, 0, 1.6), [x + 39, G - 12.6], ...sag(x + 39, G - 12, x + 44, G - 7, 0, 1.6)]} dark={dark} seed={1} />
+              {big && <Bulbs pts={[...sag(x + 48, G - 9, x + 51, G - 14, 0, 1.6), ...sag(x + 51, G - 14, x + 59, G - 14, 0, 1.6), ...sag(x + 59, G - 14, x + 62, G - 9, 0, 1.6)]} dark={dark} seed={3} />}
               <XmasTree x={x + 68} h={15} dark={dark} />
             </g>
           ))}
+          {/* Christmas Eve and Day: a tree of lights strung down the big elevator, with a star on top */}
+          {big && <LightTree peakX={W * 0.655 + 8.4} peakY={7.6} baseY={G - 5} half={11} dark={dark} />}
         </g>
       )
     }
@@ -236,6 +258,7 @@ export function HolidayDecor({
             <Bulbs key={i} pts={sag(x, 51, xs[i + 1], 51, 2.6, 4.5)} wire={wirePath(x, 51, xs[i + 1], 51, 2.6)} dark={dark} seed={i} />
           ))}
           <XmasTree x={W * 0.31} h={22} dark={dark} />
+          {big && cityTop && <LightTree peakX={cityTop.x} peakY={cityTop.y} baseY={Math.min(G - 4, cityTop.y + 26)} half={Math.max(5, (cityTop.w ?? 12) / 2 + 1)} dark={dark} />}
         </g>
       )
     }
@@ -246,6 +269,8 @@ export function HolidayDecor({
           <Bulbs key={i} pts={sag(i * 70, 47, (i + 1) * 70, 47, 3, 5)} wire={wirePath(i * 70, 47, (i + 1) * 70, 47, 3)} dark={dark} seed={i} />
         ))}
         <XmasTree x={W * 0.5} h={20} dark={dark} />
+        {big && <XmasTree x={W * 0.22} h={16} dark={dark} />}
+        {big && <XmasTree x={W * 0.8} h={17} dark={dark} />}
       </g>
     )
   }

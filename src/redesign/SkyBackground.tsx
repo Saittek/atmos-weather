@@ -151,6 +151,33 @@ function Bats() {
   )
 }
 
+/** One reindeer in full flight, facing right, centred on (x, y) */
+function deer(x: number, y: number): string {
+  return [
+    `M${x - 4} ${y} q0 -1.9 3.6 -1.9 h2.2 l1.7 -2.6 1.5 .3 .5 .8 -1.2 .4 -1.4 2.4 q-.4 2.1 -3 2.1 h-1.5 q-2.4 0 -2.4 -1.5z`,
+    `M${x + 1.4} ${y + 0.8} l2.4 1.4 -.3 .5 -2.6 -1.2z M${x - 3} ${y + 0.6} l-2.6 1.2 -.2 -.5 2.3 -1.4z`,
+  ].join(' ')
+}
+
+/** Christmas Eve: a little sleigh and reindeer silhouette that crosses the sky every so often */
+function Sleigh() {
+  const herd = [36, 47, 58].map((x, i) => deer(x, 9 - i * 0.6)).join(' ')
+  return (
+    <div className="sx-sleigh">
+      <svg viewBox="0 0 66 16">
+        <path d={herd} />
+        {/* antlers */}
+        <path d="M39.1 5.2l.3-2 M39.4 3.9l1-.8 M50.1 4.6l.3-2 M50.4 3.3l1-.8 M61.1 4l.3-2 M61.4 2.7l1-.8" stroke="currentColor" strokeWidth="0.5" fill="none" strokeLinecap="round" />
+        {/* reins */}
+        <path d="M17 7.6 Q26 9.6 32.5 8.2 M40 8.4 Q42 9.4 43.5 7.6 M51 7.8 Q53 8.8 54.5 7" stroke="currentColor" strokeWidth="0.35" fill="none" />
+        {/* the sleigh, its driver and the sack */}
+        <path d="M3.6 11.2 q-1.6 -5.4 1.4 -6.4 l.6 2.6 h9.6 l2.2 -2.2 .9 .3 -1.4 4.2 q-.7 1.5 -2.8 1.5z M7.6 6.9 q.2 -3.2 2.2 -3.4 a1.3 1.3 0 1 1 1.8 -.6 q1.2 1 1 4z M4.2 6.9 q-.6 -3.4 1.6 -3.6 1.6 .1 1.6 3.6z" />
+        <path d="M2 13.4 h14.2 q2.4 0 3 -2 M6 11.2 v2.2 M13 11.2 v2.2" stroke="currentColor" strokeWidth="0.6" fill="none" strokeLinecap="round" />
+      </svg>
+    </div>
+  )
+}
+
 const f2 = (n: number) => n.toFixed(2)
 
 /** Full-screen animated sky that matches the weather. Purely decorative. */
@@ -160,6 +187,7 @@ export function SkyBackground({
   aurora = 'none',
   heat = false,
   holiday = null,
+  sleigh = false,
   halo = false,
   south = false,
 }: {
@@ -172,6 +200,8 @@ export function SkyBackground({
   heat?: boolean
   /** A light holiday touch: bats and an orange moon on Halloween, pink stars on Valentine's Day */
   holiday?: HolidayId | null
+  /** Christmas Eve night: a sleigh crosses the sky now and then */
+  sleigh?: boolean
   /** Solstice / equinox ring around the sun or moon */
   halo?: boolean
   /** Southern hemisphere: the moon's lit side is mirrored */
@@ -328,6 +358,7 @@ export function SkyBackground({
       {holiday === 'valentine' && spec.stars && <HeartStars />}
       {holiday === 'valentine' && spec.sun && !spec.stars && <ContrailHeart />}
       {holiday === 'halloween' && (phase === 'night' || phase === 'dusk') && <Bats />}
+      {sleigh && <Sleigh />}
       {clouds.map((s, i) => (
         <div key={i} className="sx-cloud" style={s} />
       ))}
