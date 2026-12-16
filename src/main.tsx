@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
-import { AuthProvider } from './hooks/useAuth'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { I18nProvider } from './i18n/I18nProvider'
 import { initNativeShell, isNativeApp } from './lib/native'
@@ -47,15 +46,20 @@ if (!isNativeApp() && typeof window !== 'undefined' && window.visualViewport) {
 }
 
 const rootEl = document.getElementById('root')
+// Solara no longer has accounts: forget any old sign-in kept on this device
+try {
+  for (const k of ['solara-auth-token', 'atmos-auth-token', 'solara-auth-session', 'solara-auth-email']) localStorage.removeItem(k)
+} catch {
+  /* ignore */
+}
+
 if (rootEl) {
   createRoot(rootEl).render(
     <StrictMode>
       <ErrorBoundary>
         <BrowserRouter>
           <I18nProvider>
-            <AuthProvider>
-              <App />
-            </AuthProvider>
+            <App />
           </I18nProvider>
         </BrowserRouter>
       </ErrorBoundary>

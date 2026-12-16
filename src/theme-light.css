@@ -21,16 +21,6 @@
 }
 
 /* Shell chrome — tokens only */
-[data-theme='light'] .topbar,
-[data-theme='light'] .auth-modal {
-  background: var(--glass-strong);
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-
-[data-theme='light'] .auth-backdrop {
-  background: rgba(15, 23, 42, 0.4);
-}
 
 [data-theme='light'] .panel {
   color: var(--text);
@@ -88,16 +78,11 @@
   font-weight: 700;
 }
 
-[data-theme='light'] .auth-form input,
 [data-theme='light'] select,
 [data-theme='light'] textarea {
   color: var(--text);
   background: var(--input-bg);
   border-color: var(--border);
-}
-
-[data-theme='light'] .auth-form input::placeholder {
-  color: var(--text-mute);
 }
 
 /* Lists / cards */
@@ -122,7 +107,6 @@
 [data-theme='light'] .h-time,
 [data-theme='light'] .h-label,
 [data-theme='light'] .h-pop,
-[data-theme='light'] .auth-foot,
 [data-theme='light'] .empty-lead,
 [data-theme='light'] .empty-state-rich {
   color: var(--text-mute);
@@ -142,12 +126,6 @@
 
 [data-theme='light'] a {
   color: var(--accent);
-}
-
-[data-theme='light'] .auth-error {
-  background: rgba(254, 226, 226, 0.95);
-  border-color: rgba(185, 28, 28, 0.35);
-  color: #991b1b;
 }
 
 /* Dashboard radar toolbar (not full-page map stage) */
@@ -214,8 +192,7 @@
 }
 
 /* Mobile perf: solid white surfaces (blur is expensive) */
-html.mobile-perf[data-theme='light'] .panel,
-html.mobile-perf[data-theme='light'] .topbar {
+html.mobile-perf[data-theme='light'] .panel {
   background: #ffffff;
   color: #0f172a;
 }

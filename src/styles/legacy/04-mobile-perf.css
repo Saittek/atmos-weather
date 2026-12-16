@@ -7,19 +7,10 @@
 
 /* Mobile radar gate â€” light panel with a clear View radar action */
 
-html.mobile-perf .topbar,
 html.mobile-perf .panel,
 html.mobile-perf .chip-btn {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-}
-
-html.mobile-perf .topbar {
-  background: rgba(11, 18, 32, 0.97);
-}
-
-html.mobile-perf[data-theme='light'] .topbar {
-  background: rgba(248, 250, 252, 0.97);
 }
 
 html.mobile-perf .panel {
@@ -56,15 +47,5 @@ html.mobile-perf .app {
 }
 
 /* Reduce compositing layers while scrolling */
-html.mobile-perf .topbar {
-  will-change: auto;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: #0b1220 !important;
-}
-
-html.mobile-perf[data-theme='light'] .topbar {
-  background: #f1f5f9 !important;
-}
 
 /* Radar crossfade layers â€” no CSS transition (opacity driven by rAF) */

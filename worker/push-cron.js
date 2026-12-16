@@ -1,9 +1,10 @@
 /**
- * Cron: check saved places for severe alerts and push notify subscribers.
+ * Cron: check the places devices registered for severe alerts and push new ones (no accounts).
  */
 import { fetchAlertsForPoint, isNotifiableAlert } from './alerts.js'
 import { sendWebPush } from './push-send.js'
 import { isApnsConfigured, sendApns } from './apns.js'
+import { ensureAlertDevices } from './alert-devices.js'
 
 function parseUserData(raw) {
   try {
@@ -104,117 +105,121 @@ async function checkClearSkyNight(lat, lon) {
 }
 
 /**
- * @param {import('@cloudflare/workers-types').D1Database} db
+ * Every few minutes: for each place someone wants alerts for, fetch official alerts and push new
+ * ones to the devices that registered that place. Devices are anonymous (see alert-devices.js);
+ * there are no accounts.
  * @param {any} env
  */
 export async function runAlertPushCron(env) {
   const db = env.DB
   if (!db) return { ok: false, error: 'no db' }
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
-    return { ok: false, error: 'vapid not configured' }
-  }
+  const webOk = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY)
+  const apnsOk = isApnsConfigured(env)
+  if (!webOk && !apnsOk) return { ok: false, error: 'push not configured' }
 
-  // Users who want notifications
-  const users = await db.prepare('SELECT id, data FROM users').all()
-  const rows = users.results || []
+  await ensureAlertDevices(db)
+  // Forget devices that haven't checked in for 90 days
+  const stale = new Date(Date.now() - 90 * 24 * 3600_000).toISOString()
+  await db.prepare('DELETE FROM alert_devices WHERE updated_at < ?').bind(stale).run()
 
-  /** @type {Map<string, { lat: number, lon: number, name: string, userIds: Set<string> }>} */
+  const devices = (await db.prepare('SELECT id, kind, token, endpoint, p256dh, auth, places, settings FROM alert_devices').all()).results || []
+
+  /** @type {Map<string, { lat: number, lon: number, name: string, deviceIds: Set<string> }>} */
   const places = new Map()
-  /** @type {Map<string, { id: string, severeOnly: boolean, data: any }>} */
-  const userMeta = new Map()
+  /** @type {Map<string, { id: string, key: string, kind: string, token: string|null, sub: any, severeOnly: boolean, data: any }>} */
+  const meta = new Map()
 
-  for (const row of rows) {
-    const data = parseUserData(row.data)
-    if (!data.notifyAlerts) continue
-    userMeta.set(row.id, {
+  for (const row of devices) {
+    const settings = parseUserData(row.settings)
+    const locs = parseUserData(row.places)
+    if (!Array.isArray(locs) || !locs.length) continue
+    meta.set(row.id, {
       id: row.id,
-      severeOnly: data.severeMode !== false,
-      data,
+      key: `dev:${row.id}`,
+      kind: row.kind,
+      token: row.token,
+      sub: row.endpoint ? { id: row.id, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth } : null,
+      severeOnly: settings.severeMode !== false,
+      // quiet-hours helpers read these names
+      data: { ...settings, homeLocation: locs[0] },
     })
-
-    const locs = []
-    // Exact home first — highest priority for alerts
-    if (data.homeLocation?.latitude != null) locs.push(data.homeLocation)
-    if (data.lastLocation?.latitude != null) locs.push(data.lastLocation)
-    if (Array.isArray(data.favorites)) {
-      for (const f of data.favorites.slice(0, 8)) {
-        if (f?.latitude != null) locs.push(f)
-      }
-    }
     for (const loc of locs) {
       const k = placeKey(loc.latitude, loc.longitude)
       if (!places.has(k)) {
-        places.set(k, {
-          lat: Number(loc.latitude),
-          lon: Number(loc.longitude),
-          name: String(loc.name || k),
-          userIds: new Set(),
-        })
+        places.set(k, { lat: Number(loc.latitude), lon: Number(loc.longitude), name: String(loc.name || k), deviceIds: new Set() })
       }
-      places.get(k).userIds.add(row.id)
+      places.get(k).deviceIds.add(row.id)
     }
   }
 
   // Cap fan-out per cron run
-  const placeList = [...places.values()].slice(0, 40)
+  const placeList = [...places.values()].slice(0, 60)
   let alertsChecked = 0
   let pushes = 0
   let errors = 0
   let clearSkyPushes = 0
 
-  for (const place of placeList) {
-    // Clear-sky night ping (stargazing) — once per local evening window key
+  /** Send one payload to one device; drops it if its push address is gone. */
+  const deliver = async (dev, payload) => {
     try {
-      const clear = await checkClearSkyNight(place.lat, place.lon)
-      if (clear?.good) {
-        for (const userId of place.userIds) {
-          const meta = userMeta.get(userId)
-          if (!meta?.data?.notifyAlerts) continue
-          if (shouldSkipForQuiet(meta.data, 'Minor')) continue
+      if (dev.kind === 'web' && dev.sub && webOk) {
+        const result = await sendWebPush(env, dev.sub, payload)
+        if (result.status === 404 || result.status === 410) {
+          await db.prepare('DELETE FROM alert_devices WHERE id = ?').bind(dev.id).run()
+          meta.delete(dev.id)
+          return false
+        }
+        return Boolean(result.ok)
+      }
+      if (dev.kind === 'ios' && dev.token && apnsOk) {
+        const result = await sendApns(env, dev.token, payload)
+        if (result.status === 410 || result.status === 400) {
+          await db.prepare('DELETE FROM alert_devices WHERE id = ?').bind(dev.id).run()
+          meta.delete(dev.id)
+          return false
+        }
+        if (!result.ok && !result.skipped) errors++
+        return Boolean(result.ok)
+      }
+    } catch (e) {
+      errors++
+      console.error('push fail', e)
+    }
+    return false
+  }
+
+  const alreadySent = (dev, key) =>
+    db.prepare('SELECT 1 FROM push_sent WHERE user_id = ? AND alert_key = ?').bind(dev.key, key).first()
+  const markSent = (dev, key) =>
+    db
+      .prepare('INSERT OR REPLACE INTO push_sent (user_id, alert_key, sent_at) VALUES (?, ?, ?)')
+      .bind(dev.key, key, new Date().toISOString())
+      .run()
+
+  for (const place of placeList) {
+    // Clear-sky night ping for browsers (stargazing) — once per local evening
+    try {
+      const webDevs = [...place.deviceIds].map((id) => meta.get(id)).filter((d) => d && d.kind === 'web')
+      if (webDevs.length) {
+        const clear = await checkClearSkyNight(place.lat, place.lon)
+        if (clear?.good) {
           const dayKey = `clearsky:${placeKey(place.lat, place.lon)}:${clear.dayKey}`
-          const already = await db
-            .prepare('SELECT 1 FROM push_sent WHERE user_id = ? AND alert_key = ?')
-            .bind(userId, dayKey)
-            .first()
-          if (already) continue
-
-          const payload = {
-            title: 'Solara · clear-ish night',
-            body: `${place.name}: clouds ~${clear.cloud}% tonight — good for stargazing?`,
-            url: `/stargaze?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}&name=${encodeURIComponent(place.name)}`,
-            tag: dayKey,
-            urgency: 'normal',
-            topic: 'solara-stargaze',
-          }
-
-          const subs = await db
-            .prepare(
-              'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?',
-            )
-            .bind(userId)
-            .all()
-          let anyOk = false
-          for (const sub of subs.results || []) {
-            try {
-              const result = await sendWebPush(env, sub, payload)
-              if (result.status === 404 || result.status === 410) {
-                await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(sub.id).run()
-              } else if (result.ok) {
-                anyOk = true
-                pushes++
-                clearSkyPushes++
-              }
-            } catch {
-              errors++
+          for (const dev of webDevs) {
+            if (shouldSkipForQuiet(dev.data, 'Minor')) continue
+            if (await alreadySent(dev, dayKey)) continue
+            const ok = await deliver(dev, {
+              title: 'Solara · clear-ish night',
+              body: `${place.name}: clouds ~${clear.cloud}% tonight — good for stargazing?`,
+              url: `/stargaze?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}&name=${encodeURIComponent(place.name)}`,
+              tag: dayKey,
+              urgency: 'normal',
+              topic: 'solara-stargaze',
+            })
+            if (ok) {
+              pushes++
+              clearSkyPushes++
+              await markSent(dev, dayKey)
             }
-          }
-          if (anyOk) {
-            await db
-              .prepare(
-                'INSERT OR REPLACE INTO push_sent (user_id, alert_key, sent_at) VALUES (?, ?, ?)',
-              )
-              .bind(userId, dayKey, new Date().toISOString())
-              .run()
           }
         }
       }
@@ -226,99 +231,25 @@ export async function runAlertPushCron(env) {
     const alerts = await fetchAlertsForPoint(place.lat, place.lon)
     alertsChecked += alerts.length
 
-    for (const userId of place.userIds) {
-      const meta = userMeta.get(userId)
-      if (!meta) continue
-
-      const subs = await db
-        .prepare(
-          'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?',
-        )
-        .bind(userId)
-        .all()
-      const subRows = subs.results || []
-
-      const devices = await db
-        .prepare(
-          'SELECT id, token, platform FROM device_tokens WHERE user_id = ?',
-        )
-        .bind(userId)
-        .all()
-      const deviceRows = devices.results || []
-
-      if (!subRows.length && !deviceRows.length) continue
-
+    for (const id of place.deviceIds) {
+      const dev = meta.get(id)
+      if (!dev) continue
       for (const alert of alerts) {
-        if (!isNotifiableAlert(alert, { severeOnly: meta.severeOnly })) continue
-        if (shouldSkipForQuiet(meta.data, alert.severity)) continue
+        if (!isNotifiableAlert(alert, { severeOnly: dev.severeOnly })) continue
+        if (shouldSkipForQuiet(dev.data, alert.severity)) continue
         const alertKey = `${alert.source}:${alert.id}`
-
-        const already = await db
-          .prepare('SELECT 1 FROM push_sent WHERE user_id = ? AND alert_key = ?')
-          .bind(userId, alertKey)
-          .first()
-        if (already) continue
-
-        const payload = {
+        if (await alreadySent(dev, alertKey)) continue
+        const ok = await deliver(dev, {
           title: `Solara: ${alert.event}`,
           body: `${alert.headline} · near ${place.name}`,
           url: `/chase?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}&name=${encodeURIComponent(place.name)}`,
           tag: alertKey,
           urgency: alert.severityRank >= 4 ? 'high' : 'normal',
           topic: 'solara-alert',
-        }
-
-        let anyOk = false
-        for (const sub of subRows) {
-          try {
-            const result = await sendWebPush(env, sub, payload)
-            if (result.status === 404 || result.status === 410) {
-              // Gone — drop subscription
-              await db
-                .prepare('DELETE FROM push_subscriptions WHERE id = ?')
-                .bind(sub.id)
-                .run()
-            } else if (result.ok) {
-              anyOk = true
-              pushes++
-            }
-          } catch (e) {
-            errors++
-            console.error('push fail', e)
-          }
-        }
-
-        // Native APNs when Apple secrets are configured
-        if (isApnsConfigured(env)) {
-          for (const dev of deviceRows) {
-            if (dev.platform !== 'ios') continue
-            try {
-              const result = await sendApns(env, dev.token, payload)
-              if (result.status === 410 || result.status === 400) {
-                await db
-                  .prepare('DELETE FROM device_tokens WHERE id = ?')
-                  .bind(dev.id)
-                  .run()
-              } else if (result.ok) {
-                anyOk = true
-                pushes++
-              } else if (!result.skipped) {
-                errors++
-              }
-            } catch (e) {
-              errors++
-              console.error('apns fail', e)
-            }
-          }
-        }
-
-        if (anyOk) {
-          await db
-            .prepare(
-              'INSERT OR REPLACE INTO push_sent (user_id, alert_key, sent_at) VALUES (?, ?, ?)',
-            )
-            .bind(userId, alertKey, new Date().toISOString())
-            .run()
+        })
+        if (ok) {
+          pushes++
+          await markSent(dev, alertKey)
         }
       }
     }
@@ -330,12 +261,12 @@ export async function runAlertPushCron(env) {
 
   return {
     ok: true,
-    users: userMeta.size,
+    devices: meta.size,
     places: placeList.length,
     alertsChecked,
     pushes,
     clearSkyPushes,
     errors,
-    apnsConfigured: isApnsConfigured(env),
+    apnsConfigured: apnsOk,
   }
 }

@@ -4,6 +4,7 @@
  */
 
 import { runAlertPushCron } from './push-cron.js'
+import { deleteAlertDevice, registerAlertDevice } from './alert-devices.js'
 import { getVapidConfig } from './push-send.js'
 import { getWeatherVideos } from './weather-videos.js'
 import { getTropicalGlobeData } from './tropical.js'
@@ -993,6 +994,18 @@ export default {
         return json({ publicKey: vapid.publicKey })
       }
 
+      // ── Severe-weather alerts without an account (anonymous device + places) ──
+      if (path === '/api/alerts/device' && method === 'POST') {
+        const limited = rateLimitAuth(request, 'alert-device', 60, 60 * 60 * 1000)
+        if (limited) return limited
+        return registerAlertDevice(request, env, json, err)
+      }
+      if (path === '/api/alerts/device/delete' && method === 'POST') {
+        const limited = rateLimitAuth(request, 'alert-device-del', 30, 60 * 60 * 1000)
+        if (limited) return limited
+        return deleteAlertDevice(request, env, json, err)
+      }
+
       // ── Web Push subscribe ──
       if (path === '/api/push/subscribe' && method === 'POST') {
         const auth = await requireUser(request, env)
@@ -1180,6 +1193,8 @@ export default {
 
       // ── auth register ──
       if (path === '/api/auth/register' && method === 'POST') {
+        // Solara no longer has accounts: everything (places, settings, alerts) works without one
+        if (path) return err('Solara no longer uses accounts — everything works without one', 410)
         const limited = rateLimitAuth(request, 'register', 8, 60 * 60 * 1000)
         if (limited) return limited
         const jwtSecret = getJwtSecret(env)
