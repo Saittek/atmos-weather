@@ -210,24 +210,6 @@ export function SmartCards({
 
       </div>
 
-      <section className="sx-tools" aria-label="Tools">
-        <button type="button" className="sx-tool sx-glass" onClick={() => onOpen('trip')}>
-          <XIcon name="route" />
-          <span>Drive check</span>
-        </button>
-        <button type="button" className="sx-tool sx-glass" onClick={() => onOpen('almanac')}>
-          <XIcon name="book" />
-          <span>Almanac</span>
-        </button>
-        <button type="button" className="sx-tool sx-glass" onClick={() => onOpen('share')}>
-          <XIcon name="share" />
-          <span>Share sky</span>
-        </button>
-        <button type="button" className="sx-tool sx-glass" onClick={() => onOpen('extras')}>
-          <XIcon name="sliders" />
-          <span>Personalize</span>
-        </button>
-      </section>
     </div>
   )
 }

@@ -29,6 +29,7 @@ import { SmartCards, useSmartData, type ExtraSheet } from './SmartCards'
 import { SiteAbout } from './SiteAbout'
 import { Horizon, seasonFor } from './special/Horizon'
 import { useUrban } from './special/urban'
+import { ToolBar } from './QuickTools'
 import { Frost, GlassDrops } from './special/Feel'
 import { MomentCard, dismissMoment, useMoment } from './special/Moments'
 import { goldenHourNote, localParts, newYearNote, seasonEventToday, sunPhaseAt } from './special/sunPhase'
@@ -686,6 +687,8 @@ export function HomePage() {
           </div>
         </header>
 
+        {view && <ToolBar className="sx-desk" onOpen={(s) => void openExtra(s)} />}
+
         {!view && (
           <section className="sx-empty">
             <SolaraMark size={96} label="Solara" />
@@ -792,6 +795,8 @@ export function HomePage() {
             {weather && fx.skyEffects && (
               <Horizon lat={weather.latitude} lon={weather.longitude} season={season} phase={preview ? 'day' : phase} heat={heat} urban={urban} />
             )}
+
+            <ToolBar className="sx-mob" onOpen={(s) => void openExtra(s)} />
 
             {activeAlerts.length > 0 ? (
               <button type="button" className="sx-card sx-glass sx-alert sx-mob" onClick={() => setSheet('alerts')}>
