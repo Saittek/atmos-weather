@@ -237,6 +237,7 @@ export function Horizon({
   urban = false,
   holiday = null,
   fireworks = null,
+  big = false,
 }: {
   lat: number
   lon: number
@@ -249,6 +250,8 @@ export function Horizon({
   holiday?: HolidayId | null
   /** Fireworks going up from behind the horizon, in these colours */
   fireworks?: Rgb[] | null
+  /** Christmas Eve and Christmas Day: extra lights */
+  big?: boolean
 }) {
   const id = useId().replace(/:/g, '')
   const plains = !urban && isPlains(lat, lon)
@@ -265,9 +268,9 @@ export function Horizon({
   const { sil, dim, glow } = shade(phase)
   const dark = phase === 'night' || phase === 'dusk'
   const cityTop = (() => {
-    if (!urban || (holiday !== 'canada' && holiday !== 'july4')) return undefined
+    if (!urban || !(holiday === 'canada' || holiday === 'july4' || (holiday === 'christmas' && big))) return undefined
     const b = skyline(W, 71, 10, 40, 10, 22, 5).reduce((a, c) => (c.h > a.h ? c : a))
-    return { x: b.x + b.w * 0.3, y: 58 - b.h }
+    return holiday === 'christmas' ? { x: b.x + b.w / 2, y: 58 - b.h - 1, w: b.w } : { x: b.x + b.w * 0.3, y: 58 - b.h }
   })()
   return (
     <div className="sx-horizon-wrap">
@@ -345,6 +348,7 @@ export function Horizon({
                   dark={dark}
                   bare={season === 'winter' || season === 'lateFall'}
                   cityTop={cityTop}
+                  big={big}
                 />
               )}
             </g>
