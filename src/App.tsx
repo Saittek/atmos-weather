@@ -24,7 +24,6 @@ const RadarPage = lazy(() => import('./pages/RadarPage'))
 const GlobePage = lazy(() => import('./pages/GlobePage'))
 const StormChaserPage = lazy(() => import('./pages/StormChaserPage'))
 const StargazePage = lazy(() => import('./pages/StargazePage'))
-const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 
 function RouteFallback() {
   const msg = translate(detectLocale(), 'app.loading')
@@ -103,8 +102,8 @@ export default function App() {
           <Route path="/stargaze-classic" element={<Navigate to="/stargaze" replace />} />
           <Route path="/astro" element={<StargazePage />} />
           <Route path="/stars" element={<StargazePage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/forgot-password" element={<ResetPasswordPage />} />
+          <Route path="/reset-password" element={<Navigate to="/" replace />} />
+          <Route path="/forgot-password" element={<Navigate to="/" replace />} />
           <Route path="/widget" element={<Navigate to="/" replace />} />
           <Route path="/w" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

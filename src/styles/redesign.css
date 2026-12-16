@@ -53,24 +53,6 @@
 }
 
 /* ===== Glass app bar ===== */
-.topbar {
-  padding: 0.42rem 0.55rem 0.42rem 0.65rem !important;
-  border-radius: var(--radius-lg) !important;
-  background: color-mix(in srgb, var(--glass-strong) 88%, transparent) !important;
-  border: 1px solid var(--border) !important;
-  box-shadow: var(--shadow-2), 0 0 0 1px rgba(56, 189, 248, 0.04) !important;
-  backdrop-filter: blur(22px) saturate(1.4) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.4) !important;
-  min-height: 56px;
-  transition:
-    border-color var(--dur-med) var(--ease-out),
-    box-shadow var(--dur-med) var(--ease-out),
-    background var(--dur-med) var(--ease-out);
-}
-
-.topbar:hover {
-  border-color: var(--border-strong) !important;
-}
 
 .brand strong {
   font-size: 1.05rem !important;
@@ -257,21 +239,6 @@
 }
 
 /* ===== Search ===== */
-.topbar input[type='search'],
-.topbar input[type='text'] {
-  border-radius: var(--radius-pill) !important;
-  background: var(--input-bg) !important;
-  border: 1px solid var(--border) !important;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out) !important;
-}
-
-.topbar input:focus {
-  outline: none !important;
-  border-color: var(--border-accent) !important;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
-}
 
 /* ===== Mode page chrome ===== */
 
@@ -289,10 +256,6 @@
 /* Favorites chip polish */
 
 /* Auth / modal glass */
-.auth-overlay,
-.auth-modal {
-  animation: solara-fade-in var(--dur-med) var(--ease-out);
-}
 
 .col {
   gap: var(--space-3) !important;
@@ -327,20 +290,13 @@
 }
 
 /* ===== Mobile performance ===== */
-html.mobile-perf .panel,
-html.mobile-perf .topbar {
+html.mobile-perf .panel {
   backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
 }
 
 /* ===== Mobile polish ===== */
 @media (max-width: 720px) {
-  .topbar {
-    width: min(calc(100% - 0.85rem), 1280px) !important;
-    max-width: calc(100% - 0.85rem) !important;
-    border-radius: var(--radius) !important;
-    padding: 0.35rem 0.4rem 0.35rem 0.5rem !important;
-  }
 
   .panel:hover {
     transform: none;

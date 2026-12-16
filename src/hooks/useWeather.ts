@@ -9,7 +9,6 @@ import {
   parseShareParams,
   reverseGeocode,
 } from '../api/weather'
-import { saveUserData, type CloudPrefs } from '../api/auth'
 import type {
   AirQualityData,
   DensityMode,
@@ -21,7 +20,6 @@ import type {
   WeatherData,
 } from '../api/types'
 import type { Units } from '../utils/format'
-import { useAuth } from './useAuth'
 import { getCurrentPosition } from '../lib/native'
 import { publishNativeWidgetSnapshot } from '../lib/nativeWidget'
 import { loadOfflineBundle, offlineAgeLabel, saveOfflineBundle } from '../utils/offlineCache'
@@ -134,64 +132,6 @@ function saveLocal(prefs: Prefs) {
   }
 }
 
-function prefsToCloud(p: Prefs): CloudPrefs {
-  return {
-    units: p.units,
-    theme: p.theme,
-    density: p.density,
-    lastLocation: p.lastLocation ?? null,
-    homeLocation: p.homeLocation ?? null,
-    workLocation: p.workLocation ?? null,
-    favorites: p.favorites,
-    severeMode: p.severeMode,
-    stormMode: p.stormMode,
-    notifyAlerts: p.notifyAlerts,
-    quietHoursEnabled: p.quietHoursEnabled,
-    quietStart: p.quietStart,
-    quietEnd: p.quietEnd,
-  }
-}
-
-function cloudToPrefs(c: CloudPrefs, local: Prefs): Prefs {
-  const map = new Map<string, LocationResult>()
-  for (const f of [...(c.favorites ?? []), ...local.favorites]) {
-    if (f?.latitude != null && f?.longitude != null) {
-      map.set(locationKey(f), f)
-    }
-  }
-  // Home: cloud wins when set; if account has no home yet, keep this device’s
-  // pin so the next push uploads it (desktop → phone after first sign-in).
-  const cloudHome = c.homeLocation
-  const homeLocation =
-    cloudHome != null &&
-    Number.isFinite(cloudHome.latitude) &&
-    Number.isFinite(cloudHome.longitude)
-      ? cloudHome
-      : (local.homeLocation ?? null)
-  const cloudWork = c.workLocation
-  const workLocation =
-    cloudWork != null &&
-    Number.isFinite(cloudWork.latitude) &&
-    Number.isFinite(cloudWork.longitude)
-      ? cloudWork
-      : (local.workLocation ?? null)
-  return {
-    units: c.units ?? local.units,
-    theme: c.theme ?? local.theme,
-    density: c.density ?? local.density,
-    lastLocation: c.lastLocation ?? local.lastLocation,
-    homeLocation,
-    workLocation,
-    favorites: [...map.values()].slice(0, favoritesCap()),
-    severeMode: c.severeMode ?? local.severeMode,
-    stormMode: c.stormMode ?? local.stormMode,
-    notifyAlerts: c.notifyAlerts ?? local.notifyAlerts,
-    quietHoursEnabled: c.quietHoursEnabled ?? local.quietHoursEnabled,
-    quietStart: c.quietStart ?? local.quietStart,
-    quietEnd: c.quietEnd ?? local.quietEnd,
-  }
-}
-
 /** Same place within ~11 m (exact home match) */
 export function sameExactPlace(a: LocationResult | null | undefined, b: LocationResult | null | undefined): boolean {
   if (!a || !b) return false
@@ -220,7 +160,6 @@ function saveNotified(set: Set<string>) {
 }
 
 export function useWeather() {
-  const { user, cloudData, setCloudData } = useAuth()
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const [resolvedTheme, setResolvedTheme] = useState<'dark' | 'light'>(() =>
     applyTheme(prefs.theme),
@@ -236,17 +175,14 @@ export function useWeather() {
   const [error, setError] = useState<string | null>(null)
   const [geoLoading, setGeoLoading] = useState(false)
   const [severeActive, setSevereActive] = useState(false)
-  const [cloudSynced, setCloudSynced] = useState(false)
   const [cloudStatus, setCloudStatus] = useState<string | null>(null)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [offline, setOffline] = useState(false)
 
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
-  const syncTimer = useRef<number | null>(null)
+  const alertSyncTimer = useRef<number | null>(null)
   const statusTimer = useRef<number | null>(null)
-  const skipCloudPush = useRef(false)
-  const hydratedUser = useRef<string | null>(null)
   const initialLoadDone = useRef(false)
   const fetchGen = useRef(0)
   const notifiedRef = useRef<Set<string>>(loadNotified())
@@ -277,45 +213,32 @@ export function useWeather() {
 
   useEffect(() => {
     return () => {
-      if (syncTimer.current) window.clearTimeout(syncTimer.current)
+      if (alertSyncTimer.current) window.clearTimeout(alertSyncTimer.current)
       if (statusTimer.current) window.clearTimeout(statusTimer.current)
     }
   }, [])
 
-  const pushCloud = useCallback(
-    async (p: Prefs, quiet = false) => {
-      if (!user) return
-      try {
-        const saved = await saveUserData(prefsToCloud(p))
-        setCloudData(saved)
-        setCloudSynced(true)
-        if (!quiet) showStatus('Saved to account')
-      } catch {
-        setCloudSynced(false)
-        if (!quiet) showStatus('Cloud save failed — check that the server is running', 3500)
-      }
-    },
-    [user, setCloudData, showStatus],
-  )
-
-  const scheduleCloudPush = useCallback(
-    (p: Prefs) => {
-      if (!user || skipCloudPush.current) return
-      if (syncTimer.current) window.clearTimeout(syncTimer.current)
-      syncTimer.current = window.setTimeout(() => {
-        void pushCloud(p)
-      }, 700)
-    },
-    [user, pushCloud],
-  )
+  /** With alerts on, re-send this device's places and quiet hours to the alert server */
+  const scheduleAlertSync = useCallback((prev: Prefs, next: Prefs) => {
+    if (!next.notifyAlerts) return
+    const changed =
+      JSON.stringify([prev.homeLocation, prev.lastLocation, prev.favorites?.slice(0, 3), prev.quietHoursEnabled, prev.quietStart, prev.quietEnd, prev.severeMode]) !==
+      JSON.stringify([next.homeLocation, next.lastLocation, next.favorites?.slice(0, 3), next.quietHoursEnabled, next.quietStart, next.quietEnd, next.severeMode])
+    if (!changed) return
+    if (alertSyncTimer.current) window.clearTimeout(alertSyncTimer.current)
+    alertSyncTimer.current = window.setTimeout(() => {
+      void import('../api/push').then(({ syncAlertDevice }) => syncAlertDevice()).catch(() => {})
+    }, 1500)
+  }, [])
 
   const commitPrefs = useCallback(
     (next: Prefs) => {
+      const prev = prefsRef.current
       saveLocal(next)
       setPrefs(next)
-      scheduleCloudPush(next)
+      scheduleAlertSync(prev, next)
     },
-    [scheduleCloudPush],
+    [scheduleAlertSync],
   )
 
   const patchPrefs = useCallback(
@@ -328,44 +251,6 @@ export function useWeather() {
   const loadForLocationRef = useRef<
     ((loc: LocationResult, opts?: { soft?: boolean }) => Promise<void>) | null
   >(null)
-
-  // Hydrate account data once per login
-  useEffect(() => {
-    if (!user || !cloudData) {
-      if (!user) {
-        hydratedUser.current = null
-        setCloudSynced(false)
-      }
-      return
-    }
-    if (hydratedUser.current === user.id) return
-    hydratedUser.current = user.id
-
-    skipCloudPush.current = true
-    const local = prefsRef.current
-    // Following GPS is per device: keep this phone's setting and its current place
-    const merged = { ...cloudToPrefs(cloudData, local), followGps: local.followGps }
-    if (local.followGps && local.lastLocation?.gps) merged.lastLocation = local.lastLocation
-    saveLocal(merged)
-    setPrefs(merged)
-    setCloudSynced(true)
-    showStatus('Account data loaded')
-
-    window.setTimeout(() => {
-      skipCloudPush.current = false
-      void pushCloud(merged, true)
-    }, 80)
-
-    if (merged.lastLocation && !parseShareParams() && !local.followGps) {
-      const cur = locationRef.current
-      const next = merged.lastLocation
-      if (!cur || locationKey(cur) !== locationKey(next)) {
-        window.setTimeout(() => {
-          void loadForLocationRef.current?.(next)
-        }, 120)
-      }
-    }
-  }, [user, cloudData, pushCloud, showStatus])
 
   const loadForLocation = useCallback(
     async (loc: LocationResult, opts?: { soft?: boolean }) => {
@@ -679,14 +564,9 @@ export function useWeather() {
           const result = await ensurePushSubscription()
           recordPushSyncResult(result.ok, result.reason)
           if (!result.ok) {
-            // Still allow in-app/local notify when push subscribe needs sign-in
-            if (result.reason?.toLowerCase().includes('sign in')) {
-              showStatus('Notifications on — sign in for alerts when the app is closed')
-            } else if (result.reason) {
-              showStatus(result.reason)
-            }
+            if (result.reason) showStatus(result.reason)
           } else {
-            showStatus('Alert notifications enabled · closed-app push registered')
+            showStatus('Alerts on — you’ll get them even when Solara is closed')
           }
         } catch {
           /* optional */
@@ -778,11 +658,7 @@ export function useWeather() {
       const p = prefsRef.current
       if (!loc) {
         commitPrefs({ ...p, homeLocation: null })
-        showStatus(
-          user
-            ? 'Home cleared · syncing to your account'
-            : 'Home cleared on this device · Sign in to sync phones',
-        )
+        showStatus('Home cleared')
         return
       }
       const home = pinExact(loc, 'Home')
@@ -791,12 +667,7 @@ export function useWeather() {
         return
       }
       commitPrefs({ ...p, homeLocation: home })
-      const coords = `${home.latitude.toFixed(5)}, ${home.longitude.toFixed(5)}`
-      showStatus(
-        user
-          ? `Home set · ${coords} · syncing to phone when signed in`
-          : `Home set · ${coords} · Sign in to use this home on your phone`,
-      )
+      showStatus(`Home set · ${home.name.replace(/\s*\(Home\)\s*$/i, '')}`)
       const w = weatherRef.current
       if (w && locationRef.current && locationKey(locationRef.current) === locationKey(home)) {
         void publishNativeWidgetSnapshot({
@@ -811,7 +682,7 @@ export function useWeather() {
         }, 80)
       }
     },
-    [commitPrefs, showStatus, user, pinExact],
+    [commitPrefs, showStatus, pinExact],
   )
 
   const setWorkLocation = useCallback(
@@ -819,7 +690,7 @@ export function useWeather() {
       const p = prefsRef.current
       if (!loc) {
         commitPrefs({ ...p, workLocation: null })
-        showStatus(user ? 'Work cleared · syncing' : 'Work cleared on this device')
+        showStatus('Work cleared')
         return
       }
       const work = pinExact(loc, 'Work')
@@ -832,13 +703,9 @@ export function useWeather() {
         work.name = `${work.name.replace(/\s*\(Work\)\s*$/i, '').trim()} (Work)`
       }
       commitPrefs({ ...p, workLocation: work })
-      showStatus(
-        user
-          ? `Work set · ${work.latitude.toFixed(5)}, ${work.longitude.toFixed(5)}`
-          : `Work set · rain watch will include this pin`,
-      )
+      showStatus('Work set · rain watch will include this pin')
     },
-    [commitPrefs, showStatus, user, pinExact],
+    [commitPrefs, showStatus, pinExact],
   )
 
   const isWork = useCallback(
@@ -930,14 +797,6 @@ export function useWeather() {
     },
     [commitPrefs, locateAndLoad],
   )
-
-  const syncNow = useCallback(async () => {
-    if (!user) {
-      showStatus('Sign in to sync')
-      return
-    }
-    await pushCloud(prefsRef.current)
-  }, [user, pushCloud, showStatus])
 
   const clearError = useCallback(() => setError(null), [])
 
@@ -1120,7 +979,6 @@ export function useWeather() {
     quietStart: prefs.quietStart,
     quietEnd: prefs.quietEnd,
     severeActive,
-    cloudSynced,
     cloudStatus,
     updatedAt,
     offline,
@@ -1145,7 +1003,6 @@ export function useWeather() {
     setFollowGps,
     /** @deprecated use requestMyLocation */
     useMyLocation: requestMyLocation,
-    syncNow,
     clearError,
     refresh: () => location && loadForLocation(location, { soft: !!weather }),
   }

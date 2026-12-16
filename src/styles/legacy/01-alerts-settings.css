@@ -17,32 +17,6 @@
 /* Minimized alerts = same circle size as other topbar buttons */
 
 /* Top bar — pinned below the alert strip; page content scrolls underneath */
-.topbar {
-  position: fixed !important;
-  top: calc(var(--alert-bar-h, 0px) + var(--topbar-offset, 0.45rem));
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  width: min(calc(100% - 1.5rem), 1280px);
-  max-width: calc(100% - 1.5rem);
-  /* Below alert strip (100) so alerts stay fully visible */
-  z-index: 70;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
-  margin: 0;
-  margin-bottom: 0;
-  padding: 0.4rem 0.5rem 0.4rem 0.55rem;
-  background: var(--glass-strong);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow);
-  min-height: 58px;
-  box-sizing: border-box;
-}
 
 /* Brand + storm chaser sit together on the left (clear of settings cluster) */
 
