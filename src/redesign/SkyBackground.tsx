@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SCENES, rnd, type SceneKey } from './scene'
 import type { HolidayId } from './special/holidays'
 import type { SunPhase } from './special/sunPhase'
@@ -159,12 +159,22 @@ function deer(x: number, y: number): string {
   ].join(' ')
 }
 
-/** Christmas Eve: a little sleigh and reindeer silhouette that crosses the sky every so often */
+/** Christmas Eve: a little sleigh and reindeer silhouette, with a glowing lantern on the front, that crosses the sky every so often */
 function Sleigh() {
   const herd = [36, 47, 58].map((x, i) => deer(x, 9 - i * 0.6)).join(' ')
+  const glowId = `lg${useId().replace(/:/g, '')}`
   return (
     <div className="sx-sleigh">
       <svg viewBox="0 0 66 16">
+        <defs>
+          <radialGradient id={glowId}>
+            <stop offset="0" stopColor="rgba(255, 214, 120, 0.85)" />
+            <stop offset="0.35" stopColor="rgba(255, 190, 90, 0.35)" />
+            <stop offset="1" stopColor="rgba(255, 170, 70, 0)" />
+          </radialGradient>
+        </defs>
+        {/* the lantern's glow lighting the way */}
+        <circle className="sx-lantern-glow" cx="21.2" cy="7.6" r="7" fill={`url(#${glowId})`} />
         <path d={herd} />
         {/* antlers */}
         <path d="M39.1 5.2l.3-2 M39.4 3.9l1-.8 M50.1 4.6l.3-2 M50.4 3.3l1-.8 M61.1 4l.3-2 M61.4 2.7l1-.8" stroke="currentColor" strokeWidth="0.5" fill="none" strokeLinecap="round" />
@@ -173,6 +183,10 @@ function Sleigh() {
         {/* the sleigh, its driver and the sack */}
         <path d="M3.6 11.2 q-1.6 -5.4 1.4 -6.4 l.6 2.6 h9.6 l2.2 -2.2 .9 .3 -1.4 4.2 q-.7 1.5 -2.8 1.5z M7.6 6.9 q.2 -3.2 2.2 -3.4 a1.3 1.3 0 1 1 1.8 -.6 q1.2 1 1 4z M4.2 6.9 q-.6 -3.4 1.6 -3.6 1.6 .1 1.6 3.6z" />
         <path d="M2 13.4 h14.2 q2.4 0 3 -2 M6 11.2 v2.2 M13 11.2 v2.2" stroke="currentColor" strokeWidth="0.6" fill="none" strokeLinecap="round" />
+        {/* the lantern on a little pole off the front of the sleigh */}
+        <path d="M16.8 5.2 q2.6 -1.3 4.4 .2 M21.2 5.4 v.8" stroke="currentColor" strokeWidth="0.45" fill="none" strokeLinecap="round" />
+        <path d="M20.3 6.2 h1.8 l-.15 2.4 h-1.5z" fill="#ffd27a" />
+        <path d="M20.1 6.2 h2.2 M20.2 8.7 h2" stroke="currentColor" strokeWidth="0.4" />
       </svg>
     </div>
   )
