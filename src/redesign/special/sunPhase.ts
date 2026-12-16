@@ -1,6 +1,6 @@
 /**
  * Where the sun is for a place right now (or at any moment): drives the dawn / golden-hour / dusk
- * sky colours, the golden-hour chip, the solstice notes and the New Year's Eve fireworks.
+ * sky colours, the golden-hour chip and the solstice notes.
  */
 import type { WeatherData } from '../../api/types'
 import { formatTime, parseWeatherLocal } from '../../utils/format'
@@ -115,18 +115,5 @@ export function seasonEventToday(w: WeatherData, now = Date.now()): { kind: Seas
     }
     return { kind, text: `${kind === 'march-equinox' ? (south ? 'Autumn' : 'Spring') : south ? 'Spring' : 'Autumn'} equinox — day and night are nearly equal${len}` }
   }
-  return null
-}
-
-/** New Year's Eve evening through 2 AM on New Year's Day, local to the place */
-export function newYearNote(w: WeatherData, now = Date.now()): { text: string; fireworks: boolean } | null {
-  const p = localParts(now, w.timezone)
-  if (p.m === 12 && p.d === 31 && p.h >= 18) {
-    const left = (24 - p.h) * 60 - p.min
-    const h = Math.floor(left / 60)
-    const m = left % 60
-    return { text: `New Year’s Eve · ${h > 0 ? `${h} h ${m} min` : `${m} min`} to midnight`, fireworks: p.h >= 20 }
-  }
-  if (p.m === 1 && p.d === 1 && p.h < 2) return { text: `Happy New Year! Welcome to ${p.y}`, fireworks: true }
   return null
 }

@@ -207,7 +207,7 @@ export function ExtrasBody({
       <p className="sx-label">Feel</p>
       <Toggle
         label="Sky effects"
-        help="Frost and raindrops on the screen, heat shimmer, the horizon, northern lights and New Year's fireworks"
+        help="Frost and raindrops on the screen, heat shimmer, the horizon, northern lights, and small holiday touches like fireworks on New Year's"
         on={x.skyEffects}
         onChange={(v) => set({ skyEffects: v })}
       />

@@ -1,9 +1,10 @@
 /**
  * "Weather you can feel": frost creeping in from the screen edges in bitter cold, raindrops
- * sliding down the glass while it rains, and New Year's fireworks. All purely decorative.
+ * sliding down the glass while it rains, and holiday fireworks. All purely decorative.
  */
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { rnd } from '../scene'
+import { PARTY, type Rgb } from './holidays'
 
 const f = (n: number, d = 1) => n.toFixed(d)
 
@@ -86,66 +87,100 @@ interface Spark {
   vx: number
   vy: number
   life: number
-  hue: number
+  c: Rgb
+  rocket?: { burstY: number }
 }
 
-export function Fireworks() {
+/**
+ * Fireworks launched from behind the horizon: rockets climb from the ground line and burst low in
+ * the sky. `day` draws calmer, slightly bigger sparks that still read against a blue sky.
+ */
+export function Fireworks({ colors = PARTY, day = false }: { colors?: Rgb[]; day?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const key = colors.map((c) => c.join(',')).join(';')
   useEffect(() => {
     const c = ref.current
     if (!c) return
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const g = c.getContext('2d')
     if (!g) return
+    const pal = key.split(';').map((t) => t.split(',').map(Number) as unknown as Rgb)
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     const size = () => {
-      c.width = c.clientWidth * dpr
-      c.height = c.clientHeight * dpr
+      c.width = Math.max(1, c.clientWidth * dpr)
+      c.height = Math.max(1, c.clientHeight * dpr)
     }
     size()
     window.addEventListener('resize', size)
     let sparks: Spark[] = []
     let raf = 0
     let last = performance.now()
-    let nextBurst = 400
-    const burst = () => {
-      const x = (0.15 + Math.random() * 0.7) * c.width
-      const y = (0.08 + Math.random() * 0.32) * c.height
-      const hue = [45, 330, 200, 120, 280, 15][Math.floor(Math.random() * 6)]
-      const n = 46 + Math.floor(Math.random() * 30)
-      const speed = (1.6 + Math.random() * 1.2) * dpr
+    let nextLaunch = 300
+    const pick = () => pal[Math.floor(Math.random() * pal.length)]
+    const launch = () => {
+      const x = (0.08 + Math.random() * 0.84) * c.width
+      const burstY = (0.2 + Math.random() * 0.4) * c.height
+      const rise = c.height - burstY
+      // Speed so the rocket slows to a stop right at its burst height
+      const vy = -Math.sqrt(2 * 0.05 * dpr * rise)
+      sparks.push({ x, y: c.height + 2, vx: (Math.random() - 0.5) * 0.3 * dpr, vy, life: 1, c: [255, 236, 200], rocket: { burstY } })
+    }
+    const burst = (x: number, y: number) => {
+      const a0 = pick()
+      const b0 = Math.random() < 0.35 ? pick() : a0
+      const n = 40 + Math.floor(Math.random() * 26)
+      const speed = (1.3 + Math.random() * 1.1) * dpr
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2
-        const v = speed * (0.6 + Math.random() * 0.5)
-        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, hue: hue + Math.random() * 20 })
+        const v = speed * (0.55 + Math.random() * 0.5)
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: i % 2 ? a0 : b0 })
       }
     }
     const tick = (now: number) => {
       const dt = Math.min(50, now - last)
       last = now
-      nextBurst -= dt
-      if (nextBurst <= 0) {
-        burst()
-        nextBurst = 700 + Math.random() * 1500
+      nextLaunch -= dt
+      if (nextLaunch <= 0) {
+        launch()
+        if (Math.random() < 0.25) launch()
+        nextLaunch = day ? 1000 + Math.random() * 1400 : 800 + Math.random() * 1500
       }
       g.globalCompositeOperation = 'destination-out'
-      g.fillStyle = 'rgba(0,0,0,0.22)'
+      g.fillStyle = `rgba(0,0,0,${day ? 0.22 : 0.2})`
       g.fillRect(0, 0, c.width, c.height)
-      g.globalCompositeOperation = 'lighter'
+      g.globalCompositeOperation = day ? 'source-over' : 'lighter'
       const k = dt / 16
+      const born: [number, number][] = []
       sparks = sparks.filter((s) => s.life > 0)
       for (const s of sparks) {
-        s.vy += 0.03 * dpr * k
-        s.vx *= 0.985
-        s.vy *= 0.985
+        if (s.rocket) {
+          s.vy += 0.05 * dpr * k
+          s.x += s.vx * k
+          s.y += s.vy * k
+          if (s.vy >= 0 || s.y <= s.rocket.burstY) {
+            s.life = 0
+            born.push([s.x, s.y])
+            continue
+          }
+          g.fillStyle = 'rgba(255,236,200,0.9)'
+          g.beginPath()
+          g.arc(s.x, s.y, 1.3 * dpr, 0, Math.PI * 2)
+          g.fill()
+          continue
+        }
+        s.vy += 0.028 * dpr * k
+        s.vx *= 0.984
+        s.vy *= 0.984
         s.x += s.vx * k
         s.y += s.vy * k
-        s.life -= 0.012 * k
-        g.fillStyle = `hsla(${s.hue},95%,65%,${Math.max(0, s.life)})`
+        s.life -= 0.011 * k
+        const [r, gg, b] = s.c
+        g.fillStyle = `rgba(${r},${gg},${b},${Math.max(0, s.life)})`
         g.beginPath()
-        g.arc(s.x, s.y, 1.6 * dpr, 0, Math.PI * 2)
+        g.arc(s.x, s.y, (day ? 1.9 : 1.6) * dpr, 0, Math.PI * 2)
         g.fill()
       }
+      for (const [x, y] of born) burst(x, y)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -153,6 +188,6 @@ export function Fireworks() {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', size)
     }
-  }, [])
+  }, [key, day])
   return <canvas ref={ref} className="sx-fireworks" aria-hidden="true" />
 }
