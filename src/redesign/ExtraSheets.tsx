@@ -22,7 +22,7 @@ const dateLabel = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(u
 
 export function ModelsBody({ confidence, modelDays, units }: { confidence: Confidence | null; modelDays: ModelDay[][] | null; units: Units }) {
   if (!modelDays) return <p className="sx-muted">Comparing forecast models…</p>
-  const day = confidence?.day === 'tomorrow' ? 1 : 0
+  const day = confidence?.dayIndex ?? 0
   return (
     <div className="sx-models">
       {confidence && (

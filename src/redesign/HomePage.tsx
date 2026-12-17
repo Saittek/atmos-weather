@@ -922,7 +922,7 @@ export function HomePage() {
           title={dayIdx === 0 ? `Today · ${view.days[dayIdx].date}` : `${new Date(`${view.days[dayIdx].key.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })} · ${view.days[dayIdx].date}`}
           onClose={closeDay}
         >
-          <DayDetail w={weather} index={dayIdx} units={units} />
+          <DayDetail w={weather} index={dayIdx} units={units} modelDays={smart.modelDays} />
         </Sheet>
       )}
 
