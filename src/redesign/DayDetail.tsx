@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { WeatherData } from '../api/types'
 import {
   convertTemp,
@@ -9,6 +10,7 @@ import {
   type Units,
 } from '../utils/format'
 import { FilledIcon, PopIcon } from './FilledIcon'
+import { judgeDay, type ModelDay } from './insights/confidence'
 import { shortLabel } from './scene'
 
 const t = (c: number, u: Units) => Math.round(convertTemp(c, u))
@@ -52,7 +54,72 @@ function daySummary(w: WeatherData, i: number, units: Units, dayLabel: string, n
   return parts.join(' ')
 }
 
-export function DayDetail({ w, index, units }: { w: WeatherData; index: number; units: Units }) {
+const modelAmount = (m: ModelDay, u: Units) =>
+  (m.snow ?? 0) >= 0.2 ? snowStr(m.snow ?? 0, u) : (m.precip ?? 0) >= 0.2 ? formatPrecip(m.precip ?? 0, u) : 'Dry'
+
+/**
+ * "How sure is this forecast?" for one day: the same four-model comparison as the main page,
+ * for whichever day was tapped. Tap it to see what each model says.
+ */
+function DayConfidence({ modelDays, date, units }: { modelDays: ModelDay[][]; date: string; units: Units }) {
+  const [open, setOpen] = useState(false)
+  const i = modelDays.findIndex((d) => d[0]?.date === date)
+  if (i < 0) return null
+  const conf = judgeDay(modelDays, i, (c) => `${t(c, units)}°`)
+  if (!conf) {
+    return (
+      <p className="dd-conf-note">
+        <span className="sx-label">How sure is this forecast?</span>
+        Only one of the big forecast models reaches this far ahead, so there’s nothing to compare it with yet. Treat it as a rough guide.
+      </p>
+    )
+  }
+  const bars = conf.level === 'high' ? 3 : conf.level === 'medium' ? 2 : 1
+  return (
+    <div className="dd-conf">
+      <button type="button" className={`sx-conf is-${conf.level}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="sx-conf-meter" aria-hidden="true">
+          {[0, 1, 2].map((k) => (
+            <i key={k} className={k < bars ? 'on' : ''} />
+          ))}
+        </span>
+        <span className="sx-conf-text">
+          <span className="sx-label">How sure is this forecast?</span>
+          <strong>{conf.headline}</strong>
+          <span className="sx-insight-d">{conf.detail}</span>
+        </span>
+        <span className={`dd-conf-chev${open ? ' is-open' : ''}`} aria-hidden="true">›</span>
+      </button>
+      {open && (
+        <>
+          <div className="sx-mtable" role="table" aria-label="What each forecast model says">
+            <div className="sx-mrow is-head" role="row">
+              <span role="columnheader">Model</span>
+              <span role="columnheader">High</span>
+              <span role="columnheader">Low</span>
+              <span role="columnheader">Precip</span>
+            </div>
+            {conf.models.map((m) => (
+              <div key={m.model} className="sx-mrow" role="row">
+                <span role="cell">{m.model}</span>
+                <span role="cell">{m.hi == null ? '–' : `${t(m.hi, units)}°`}</span>
+                <span role="cell">{m.lo == null ? '–' : `${t(m.lo, units)}°`}</span>
+                <span role="cell">{modelAmount(m, units)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="sx-muted dd-conf-foot">
+            {conf.modelCount < 4
+              ? `Only ${conf.modelCount} of the four big models reach this far ahead, so this is a rougher check than for the next few days.`
+              : 'When the big weather models line up, the forecast is usually reliable. When they don’t, plans may need a backup.'}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function DayDetail({ w, index, units, modelDays }: { w: WeatherData; index: number; units: Units; modelDays?: ModelDay[][] | null }) {
   const d = w.daily
   const iso = d.time[index]
   const date = iso.slice(0, 10)
@@ -105,6 +172,8 @@ export function DayDetail({ w, index, units }: { w: WeatherData; index: number; 
       </div>
 
       <p className="dd-summary">{daySummary(w, index, units, dayLabel, nightLabel)}</p>
+
+      {modelDays && <DayConfidence modelDays={modelDays} date={date} units={units} />}
 
       <div className="dd-grid">
         <div className="dd-cell">

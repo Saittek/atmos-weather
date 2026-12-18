@@ -404,6 +404,13 @@ p.sx-label { margin: 16px 4px 6px; }
 .dd-temp { display: flex; align-items: center; gap: 8px; font-size: 40px; font-weight: 300; letter-spacing: -0.03em; }
 .dd-temp svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3)); }
 .dd-summary { font-size: 15.5px; line-height: 1.5; padding: 12px 14px; border-radius: 16px; background: rgba(255, 210, 122, 0.1); border: 1px solid rgba(255, 210, 122, 0.25); }
+.dd-conf { display: flex; flex-direction: column; gap: 8px; }
+.dd-conf .sx-conf { border-radius: 16px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); color: inherit; cursor: pointer; }
+.dd-conf-chev { margin-left: auto; flex-shrink: 0; font-size: 22px; line-height: 1; color: var(--sx-muted); transition: transform 0.2s ease; }
+.dd-conf-chev.is-open { transform: rotate(90deg); }
+.dd-conf-note { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-size: 14.5px; line-height: 1.45; color: var(--sx-muted); }
+.dd-conf-note .sx-label { color: inherit; }
+.dd-conf-foot { font-size: 13.5px; line-height: 1.45; padding: 0 2px; }
 .dd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .dd-cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); min-width: 0; }
 .dd-k { font-size: 12px; color: var(--sx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
