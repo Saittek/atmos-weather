@@ -14,6 +14,7 @@ const ID_MORNING = 7101
 const ID_PLUG = 7102
 const ID_AURORA = 7103
 const ID_GOLDEN = 7104
+const AURORA_SENT_KEY = 'solara-aurora-sent-night'
 
 export async function askNotificationPermission(): Promise<boolean> {
   if (!isNativeApp()) {
@@ -92,8 +93,26 @@ export async function planExtraNotifications(opts: {
   }
 
   if (extras.auroraAlerts && aurora && (aurora.level === 'good' || aurora.level === 'great') && aurora.bestMs) {
-    const at = new Date(Math.max(now + 60_000, aurora.bestMs - 30 * 60_000))
-    list.push({ id: ID_AURORA, title: aurora.title, body: aurora.detail, schedule: { at } })
+    // This runs on every forecast load. When the best time is already close, the alert would go out
+    // a minute later every time the app opens, so only send that "right now" alert once a night.
+    const soon = aurora.bestMs - 30 * 60_000 <= now + 60_000
+    const night = new Date(aurora.bestMs - 12 * 3600_000).toDateString()
+    let sent = false
+    try {
+      sent = localStorage.getItem(AURORA_SENT_KEY) === night
+    } catch {
+      /* ignore */
+    }
+    if (!soon) {
+      list.push({ id: ID_AURORA, title: aurora.title, body: aurora.detail, schedule: { at: new Date(aurora.bestMs - 30 * 60_000) } })
+    } else if (!sent) {
+      try {
+        localStorage.setItem(AURORA_SENT_KEY, night)
+      } catch {
+        /* ignore */
+      }
+      list.push({ id: ID_AURORA, title: aurora.title, body: aurora.detail, schedule: { at: new Date(now + 60_000) } })
+    }
   }
 
   if (extras.goldenHour) {
