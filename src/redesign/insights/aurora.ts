@@ -4,6 +4,15 @@
  */
 import type { WeatherData } from '../../api/types'
 import { hoursAround } from './hours'
+import { sunTimes } from '../special/sunPhase'
+
+/** The sky has to be properly dark to see the aurora: skip twilight around sunset and sunrise */
+const TWILIGHT_MS = 90 * 60_000
+function trulyDark(w: WeatherData, ms: number): boolean {
+  const s = sunTimes(w, ms)
+  if (!s) return true
+  return ms >= s.set + TWILIGHT_MS || ms <= s.rise - TWILIGHT_MS
+}
 
 export interface KpForecastRow {
   ms: number
@@ -72,7 +81,7 @@ export interface AuroraChance {
 export function auroraTonight(w: WeatherData, lat: number, lon: number, kp: KpForecastRow[], now = Date.now()): AuroraChance {
   const magLat = geomagneticLat(lat, lon)
   const needed = kpNeeded(magLat)
-  const dark = hoursAround(w, 18, 0, now).filter((h) => !h.isDay)
+  const dark = hoursAround(w, 18, 0, now).filter((h) => !h.isDay && trulyDark(w, h.ms))
   const none: AuroraChance = { level: 'none', kp: 0, needed, bestMs: null, clouds: null, title: '', detail: '' }
   if (!dark.length || lat < 0) return none
 
