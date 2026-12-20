@@ -3,21 +3,32 @@ import { fetchLocationSnapshot } from '../api/weather'
 import type { LocationResult, LocationSnapshot } from '../api/types'
 import { locationKey } from '../api/weather'
 
-const NOTIFIED_KEY = 'atmos-rain-watch-notified'
+const NOTIFIED_KEY = 'atmos-rain-watch-notified-v2'
+/** Don't repeat the same heads-up for this long, even if the app is closed and reopened */
+const REPEAT_AFTER_MS = 12 * 3600_000
 
-function loadNotified(): Set<string> {
+// Kept in localStorage (sessionStorage is wiped each time the iPhone app relaunches, which made
+// the same "Weather alert active near…" notification fire on every open)
+function loadNotified(): Map<string, number> {
+  const out = new Map<string, number>()
   try {
-    const raw = sessionStorage.getItem(NOTIFIED_KEY)
-    if (raw) return new Set(JSON.parse(raw) as string[])
+    const raw = localStorage.getItem(NOTIFIED_KEY)
+    if (raw) {
+      const cutoff = Date.now() - REPEAT_AFTER_MS
+      for (const [k, at] of Object.entries(JSON.parse(raw) as Record<string, number>)) {
+        if (typeof at === 'number' && at > cutoff) out.set(k, at)
+      }
+    }
   } catch {
     /* ignore */
   }
-  return new Set()
+  return out
 }
 
-function saveNotified(s: Set<string>) {
+function saveNotified(m: Map<string, number>) {
   try {
-    sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify([...s].slice(-50)))
+    const recent = [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 50)
+    localStorage.setItem(NOTIFIED_KEY, JSON.stringify(Object.fromEntries(recent)))
   } catch {
     /* ignore */
   }
@@ -98,7 +109,7 @@ export function useRainWatch(
         if (s.precipSoon && s.rainStartsInMin != null && s.rainStartsInMin <= 90) {
           const key = `rain-${locationKey(s.location)}-${Math.floor(s.rainStartsInMin / 15)}`
           if (!notified.current.has(key)) {
-            notified.current.add(key)
+            notified.current.set(key, Date.now())
             const startAt = new Date(Date.now() + s.rainStartsInMin * 60_000)
             const leaveAt = new Date(
               Date.now() + Math.max(0, s.rainStartsInMin - 20) * 60_000,
@@ -119,7 +130,7 @@ export function useRainWatch(
         if (s.hasAlert) {
           const key = `fav-alert-${locationKey(s.location)}`
           if (!notified.current.has(key)) {
-            notified.current.add(key)
+            notified.current.set(key, Date.now())
             const msg = `Weather alert active near ${s.location.name}`
             setBanner(msg)
             window.setTimeout(() => setBanner(null), 8000)

@@ -12,13 +12,14 @@ import {
 import { showLocalAlert } from '../api/push'
 import { isNativeApp, lightHaptic } from '../lib/native'
 
+// localStorage so a warning is only announced once, even if the app is closed and reopened
 const NOTIFIED_KEY = 'solara-threat-notified-v1'
 const MAX_KM = 80
 const POLL_MS = 2 * 60_000
 
 function loadNotified(): Set<string> {
   try {
-    const raw = sessionStorage.getItem(NOTIFIED_KEY)
+    const raw = localStorage.getItem(NOTIFIED_KEY)
     if (!raw) return new Set()
     return new Set(JSON.parse(raw) as string[])
   } catch {
@@ -29,7 +30,7 @@ function loadNotified(): Set<string> {
 function saveNotified(s: Set<string>) {
   try {
     const arr = [...s].slice(-80)
-    sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify(arr))
+    localStorage.setItem(NOTIFIED_KEY, JSON.stringify(arr))
   } catch {
     /* ignore */
   }

@@ -29,6 +29,8 @@ import { favoritesCap } from '../lib/entitlements'
 import { shouldSuppressAlertNotify } from '../utils/quietHours'
 
 const STORAGE_KEY = 'atmos-weather-prefs-v2'
+// localStorage, not sessionStorage: the iPhone app wipes sessionStorage on every relaunch,
+// which re-sent the same alert notification each time Solara was opened
 const NOTIFIED_KEY = 'atmos-notified-alerts'
 const AQI_NOTIFIED_KEY = 'atmos-notified-aqi'
 
@@ -143,7 +145,7 @@ export function sameExactPlace(a: LocationResult | null | undefined, b: Location
 
 function loadNotified(): Set<string> {
   try {
-    const raw = sessionStorage.getItem(NOTIFIED_KEY)
+    const raw = localStorage.getItem(NOTIFIED_KEY)
     if (raw) return new Set(JSON.parse(raw) as string[])
   } catch {
     /* ignore */
@@ -153,7 +155,7 @@ function loadNotified(): Set<string> {
 
 function saveNotified(set: Set<string>) {
   try {
-    sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify([...set].slice(-40)))
+    localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...set].slice(-40)))
   } catch {
     /* ignore */
   }
