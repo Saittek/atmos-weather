@@ -1,7 +1,8 @@
 /**
  * Home-centric alerts:
  * - Watch → warning escalation near exact home
- * - Morning daily brief (once per local day)
+ * (The morning brief that fired when the app was opened is gone: it popped a
+ *  current-weather notification nobody asked for. The opt-in 7 AM "What to wear" note replaces it.)
  */
 import { useEffect, useRef } from 'react'
 import type { LocationResult, WeatherData } from '../api/types'
@@ -11,11 +12,7 @@ import {
   type NearbyThreat,
 } from '../api/severeLayers'
 import { showLocalAlert } from '../api/push'
-import { formatTemp } from '../utils/format'
 import type { Units } from '../utils/format'
-import { isDaytimeNow } from '../utils/daylight'
-import { getWeatherInfo } from '../utils/weatherCodes'
-import { todayDailyIndex } from '../utils/weatherStory'
 import {
   shouldSuppressAlertNotify,
   type QuietHoursPrefs,
@@ -23,13 +20,9 @@ import {
 import { heavyHaptic } from './useThreatProximity'
 
 const ESCALATION_KEY = 'solara-home-escalation-v1'
-const BRIEF_KEY = 'solara-home-brief-day-v1'
 const WATCH_SEEN_KEY = 'solara-home-watch-seen-v1'
 const POLL_MS = 2.5 * 60_000
 const HOME_KM = 50
-/** Local hours 6–10 inclusive for morning brief */
-const BRIEF_HOUR_START = 6
-const BRIEF_HOUR_END = 10
 
 function loadSet(key: string): Set<string> {
   try {
@@ -46,27 +39,6 @@ function saveSet(key: string, s: Set<string>, max = 60) {
     localStorage.setItem(key, JSON.stringify([...s].slice(-max)))
   } catch {
     /* ignore */
-  }
-}
-
-function localDayKey(tz?: string): string {
-  try {
-    return new Date().toLocaleDateString('en-CA', { timeZone: tz }) // YYYY-MM-DD
-  } catch {
-    return new Date().toISOString().slice(0, 10)
-  }
-}
-
-function localHour(tz?: string): number {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      hour12: false,
-      timeZone: tz,
-    }).formatToParts(new Date())
-    return Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
-  } catch {
-    return new Date().getHours()
   }
 }
 
@@ -96,7 +68,7 @@ export function useHomeAlerts(opts: {
   /** Quiet hours prefs (mute non-extreme overnight) */
   quietHours?: QuietHoursPrefs
 }) {
-  const { home, weather, units, enabled = true, homeWeather, quietHours } = opts
+  const { home, weather, enabled = true, homeWeather, quietHours } = opts
   const watchSeen = useRef(loadSet(WATCH_SEEN_KEY))
   const escalated = useRef(loadSet(ESCALATION_KEY))
   const quiet = quietHours ?? {}
@@ -182,49 +154,5 @@ export function useHomeAlerts(opts: {
     quiet.quietEnd,
     homeWeather?.timezone,
     weather?.timezone,
-  ])
-
-  // —— Morning daily brief (once per local day, home weather preferred) ——
-  useEffect(() => {
-    if (!enabled || !home) return
-    const w = homeWeather ?? weather
-    if (!w) return
-
-    const tz = w.timezone || home.timezone
-    // Morning brief is optional comfort — respect quiet hours fully
-    if (shouldSuppressAlertNotify(quiet, 'Moderate', new Date(), tz)) return
-
-    const day = localDayKey(tz)
-    const hour = localHour(tz)
-    if (hour < BRIEF_HOUR_START || hour > BRIEF_HOUR_END) return
-
-    try {
-      if (localStorage.getItem(BRIEF_KEY) === day) return
-    } catch {
-      /* ignore */
-    }
-
-    const ti = todayDailyIndex(w)
-    const high = w.daily.temperature_2m_max[ti]
-    const low = w.daily.temperature_2m_min[ti]
-    const pop = w.daily.precipitation_probability_max[ti] ?? 0
-    const info = getWeatherInfo(w.current.weather_code, isDaytimeNow(w))
-    const title = `Solara morning · ${home.name || 'Home'}`
-    const body = `${info.label} · now ${formatTemp(w.current.temperature_2m, units)} · H ${formatTemp(high, units)} / L ${formatTemp(low, units)} · PoP ${Math.round(pop)}%`
-
-    try {
-      localStorage.setItem(BRIEF_KEY, day)
-    } catch {
-      /* ignore */
-    }
-    void showLocalAlert(title, body, `brief-${day}`)
-  }, [
-    home?.name,
-    home,
-    weather,
-    homeWeather,
-    units,
-    enabled,
-    weather?.current?.time,
   ])
 }
