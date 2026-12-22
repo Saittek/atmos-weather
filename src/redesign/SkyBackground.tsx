@@ -31,6 +31,14 @@ const PHASE_TINT: Record<SunPhase, [string, string, number] | null> = {
   dusk: ['rgba(255,104,84,0.6)', 'rgba(88,52,140,0.42)', 1],
 }
 
+/** Cloud colours: top (lit) and bottom (shaded), and how solid they look */
+const CLOUD_TONES = {
+  light: { top: '#FFFFFF', bottom: '#D9E2EE', min: 0.82, max: 0.95 },
+  grey: { top: '#D3DAE5', bottom: '#8E9AAD', min: 0.72, max: 0.88 },
+  dark: { top: '#6E7892', bottom: '#363E54', min: 0.78, max: 0.92 },
+  night: { top: '#4C577C', bottom: '#262E4C', min: 0.6, max: 0.75 },
+} as const
+
 /** How much of the sunrise/sunset colour shows through each kind of sky */
 const TINT_BY_SCENE: Partial<Record<SceneKey, number>> = {
   clear: 1,
@@ -300,18 +308,25 @@ export function SkyBackground({
     })
   }, [spec.snow, k])
 
+  // Real puffy clouds (bumps on a flat base, light on top and shaded underneath) instead of
+  // blurred ovals, so a few clouds, overcast and fog all look different
+  const tone = CLOUD_TONES[spec.cloudTone ?? (spec.darkClouds ? 'dark' : 'light')]
   const clouds = useMemo(
     () =>
-      Array.from({ length: spec.clouds }, (_, i): CSSProperties => ({
-        top: `${f(-6 + rnd(i, 1) * 34)}%`,
-        width: `${f(240 + rnd(i, 2) * 200, 0)}px`,
-        height: `${f(90 + rnd(i, 6) * 80, 0)}px`,
-        background: spec.darkClouds ? '#8A91AC' : '#FFFFFF',
-        opacity: +f((spec.darkClouds ? 0.35 : 0.22) + rnd(i, 5) * 0.25, 2),
-        animationDuration: `${f(38 + rnd(i, 3) * 40)}s`,
-        animationDelay: `-${f(rnd(i, 4) * 70)}s`,
-      })),
-    [spec.clouds, spec.darkClouds],
+      Array.from({ length: spec.clouds }, (_, i): CSSProperties => {
+        const w = (spec.overcast ? 250 : 200) + rnd(i, 2) * 170
+        return {
+          top: `${f((spec.overcast ? -8 : -2) + rnd(i, 1) * (spec.overcast ? 30 : 26))}%`,
+          width: `${f(w, 0)}px`,
+          height: `${f(w * 0.5, 0)}px`,
+          opacity: +f(tone.min + rnd(i, 5) * (tone.max - tone.min), 2),
+          ['--ct' as string]: tone.top,
+          ['--cb' as string]: tone.bottom,
+          animationDuration: `${f(60 + rnd(i, 3) * 60)}s`,
+          animationDelay: `-${f(rnd(i, 4) * 110)}s`,
+        }
+      }),
+    [spec.clouds, spec.overcast, tone],
   )
 
   const stars = useMemo(
@@ -331,7 +346,7 @@ export function SkyBackground({
     () =>
       spec.fog
         ? Array.from({ length: 7 }, (_, i): CSSProperties => ({
-            top: `${f(6 + i * 13 + rnd(i, 1) * 5)}%`,
+            top: `${f(34 + i * 9 + rnd(i, 1) * 5)}%`,
             height: `${f(150 + rnd(i, 2) * 110, 0)}px`,
             opacity: +f(0.22 + rnd(i, 5) * 0.2, 2),
             animationDuration: `${f(16 + rnd(i, 3) * 16)}s`,
@@ -373,8 +388,13 @@ export function SkyBackground({
       {holiday === 'valentine' && spec.sun && !spec.stars && <ContrailHeart />}
       {holiday === 'halloween' && (phase === 'night' || phase === 'dusk') && <Bats />}
       {sleigh && <Sleigh />}
+      {spec.overcast && <div className={`sx-ceiling is-${spec.cloudTone ?? 'grey'}`} />}
       {clouds.map((s, i) => (
-        <div key={i} className="sx-cloud" style={s} />
+        <div key={i} className="sx-cloud" style={s}>
+          <i />
+          <i />
+          <i />
+        </div>
       ))}
       {fogs.map((s, i) => (
         <div key={i} className="sx-fog" style={s} />
