@@ -25,6 +25,10 @@ export interface SceneSpec {
   /** Number of drifting cloud blobs */
   clouds: number
   darkClouds?: boolean
+  /** Cloud colour: bright white puffs, grey overcast, dark rain clouds, dim night clouds */
+  cloudTone?: 'light' | 'grey' | 'dark' | 'night'
+  /** A low grey ceiling across the top of the sky (overcast) */
+  overcast?: boolean
   rain?: 'light' | 'heavy' | 'storm'
   snow?: 'light' | 'heavy'
   fog?: boolean
@@ -35,16 +39,16 @@ export interface SceneSpec {
 
 export const SCENES: Record<SceneKey, SceneSpec> = {
   clear: { bg: 'linear-gradient(180deg,#164784 0%,#2361AC 55%,#3874BC 100%)', sun: true, clouds: 0 },
-  partly: { bg: 'linear-gradient(180deg,#1C4C86 0%,#2D65A8 55%,#4479B8 100%)', sun: true, clouds: 4 },
-  cloudy: { bg: 'linear-gradient(180deg,#34445A 0%,#4F6079 60%,#62738E 100%)', clouds: 7 },
+  partly: { bg: 'linear-gradient(180deg,#1C4C86 0%,#2D65A8 55%,#4479B8 100%)', sun: true, clouds: 4, cloudTone: 'light' },
+  cloudy: { bg: 'linear-gradient(180deg,#34445A 0%,#4F6079 60%,#62738E 100%)', clouds: 10, cloudTone: 'grey', overcast: true },
   fog: { bg: 'linear-gradient(180deg,#3C4554 0%,#535D6D 60%,#677080 100%)', clouds: 0, fog: true, haze: 0.26 },
-  rain: { bg: 'linear-gradient(180deg,#1D2A3C 0%,#2F415A 60%,#405474 100%)', clouds: 7, darkClouds: true, rain: 'light' },
-  heavyrain: { bg: 'linear-gradient(180deg,#121A27 0%,#212E44 60%,#2F3F59 100%)', clouds: 7, darkClouds: true, rain: 'heavy', haze: 0.14 },
-  storm: { bg: 'linear-gradient(180deg,#11131D 0%,#22273C 60%,#323855 100%)', clouds: 7, darkClouds: true, rain: 'storm', lightning: true },
-  snow: { bg: 'linear-gradient(180deg,#30415A 0%,#475B79 60%,#5C7090 100%)', clouds: 4, snow: 'light' },
-  heavysnow: { bg: 'linear-gradient(180deg,#36465C 0%,#506384 60%,#687B99 100%)', clouds: 4, snow: 'heavy', haze: 0.3 },
+  rain: { bg: 'linear-gradient(180deg,#1D2A3C 0%,#2F415A 60%,#405474 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'light' },
+  heavyrain: { bg: 'linear-gradient(180deg,#121A27 0%,#212E44 60%,#2F3F59 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'heavy', haze: 0.14 },
+  storm: { bg: 'linear-gradient(180deg,#11131D 0%,#22273C 60%,#323855 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'storm', lightning: true },
+  snow: { bg: 'linear-gradient(180deg,#30415A 0%,#475B79 60%,#5C7090 100%)', clouds: 8, cloudTone: 'grey', overcast: true, snow: 'light' },
+  heavysnow: { bg: 'linear-gradient(180deg,#36465C 0%,#506384 60%,#687B99 100%)', clouds: 8, cloudTone: 'grey', overcast: true, snow: 'heavy', haze: 0.3 },
   night: { bg: 'linear-gradient(180deg,#070B1F 0%,#101A44 60%,#1B295E 100%)', moon: true, stars: true, clouds: 0 },
-  partlynight: { bg: 'linear-gradient(180deg,#0A0F24 0%,#151F48 60%,#22305F 100%)', moon: true, stars: true, clouds: 3 },
+  partlynight: { bg: 'linear-gradient(180deg,#0A0F24 0%,#151F48 60%,#22305F 100%)', moon: true, stars: true, clouds: 3, cloudTone: 'night' },
 }
 
 /** WMO code → scene. Code 44 is Solara's smoke code; shown as haze/fog. */
