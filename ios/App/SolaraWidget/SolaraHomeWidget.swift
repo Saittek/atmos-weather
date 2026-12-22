@@ -199,27 +199,47 @@ enum SkyScene {
 
     var hasSun: Bool { self == .clear || self == .partly }
     var hasMoon: Bool { self == .night || self == .partlynight }
+    /// How bright the sun is: full when clear, faint behind the clouds when partly cloudy
+    var sunStrength: Double { self == .partly ? 0.45 : 1 }
     var clouds: Int {
         switch self {
         case .clear, .night, .fog: return 0
         case .partlynight: return 2
-        case .partly, .snow, .heavysnow: return 3
-        default: return 4
+        case .partly: return 3
+        case .snow: return 4
+        default: return 5
+        }
+    }
+    /// A low grey ceiling across the top of the sky
+    var overcast: Bool {
+        switch self {
+        case .cloudy, .rain, .heavyrain, .storm, .snow, .heavysnow: return true
+        default: return false
         }
     }
     var darkClouds: Bool { self == .rain || self == .heavyrain || self == .storm }
+    var cloudTone: Color {
+        switch self {
+        case .partly: return Color(hex: 0xFFFFFF, alpha: 0.62)
+        case .partlynight: return Color(hex: 0x9AA4C8, alpha: 0.32)
+        case .cloudy: return Color(hex: 0xD5DCE8, alpha: 0.5)
+        case .snow, .heavysnow: return Color(hex: 0xE4EAF3, alpha: 0.45)
+        case .rain, .heavyrain, .storm: return Color(hex: 0x1A2433, alpha: 0.62)
+        default: return Color(hex: 0xFFFFFF, alpha: 0.4)
+        }
+    }
     var rainDrops: Int {
         switch self {
-        case .rain: return 26
-        case .heavyrain: return 52
-        case .storm: return 40
+        case .rain: return 42
+        case .heavyrain: return 85
+        case .storm: return 65
         default: return 0
         }
     }
     var snowFlakes: Int {
         switch self {
-        case .snow: return 26
-        case .heavysnow: return 56
+        case .snow: return 36
+        case .heavysnow: return 75
         default: return 0
         }
     }
@@ -283,6 +303,22 @@ struct SkyDecor: View {
         family == .systemSmall ? CGPoint(x: w - 36, y: h * 0.44) : CGPoint(x: w * 0.56, y: 36)
     }
 
+    /// One puffy cloud: three overlapping bumps on a flat base, centred on (cx, cy)
+    private func cloudPuff(_ cx: CGFloat, _ cy: CGFloat, _ cw: CGFloat) -> Path {
+        var p = Path()
+        let r1: CGFloat = cw * 0.2
+        let r2: CGFloat = cw * 0.28
+        let r3: CGFloat = cw * 0.18
+        p.addEllipse(in: CGRect(x: cx - cw * 0.3 - r1, y: cy - r1, width: r1 * 2, height: r1 * 2))
+        p.addEllipse(in: CGRect(x: cx - r2, y: cy - cw * 0.12 - r2, width: r2 * 2, height: r2 * 2))
+        p.addEllipse(in: CGRect(x: cx + cw * 0.28 - r3, y: cy + cw * 0.01 - r3, width: r3 * 2, height: r3 * 2))
+        p.addRoundedRect(
+            in: CGRect(x: cx - cw * 0.45, y: cy - cw * 0.02, width: cw * 0.9, height: cw * 0.2),
+            cornerSize: CGSize(width: cw * 0.1, height: cw * 0.1)
+        )
+        return p
+    }
+
     var body: some View {
         Canvas { ctx, size in
             var rng = SkyRandom(state: 0x5A17_A11E)
@@ -295,13 +331,13 @@ struct SkyDecor: View {
                 ctx.fill(
                     glow,
                     with: .radialGradient(
-                        Gradient(colors: [Color(hex: 0xFFD76A, alpha: 0.55), Color(hex: 0xFFB347, alpha: 0.18), .clear]),
+                        Gradient(colors: [Color(hex: 0xFFD76A, alpha: 0.55 * scene.sunStrength), Color(hex: 0xFFB347, alpha: 0.18 * scene.sunStrength), .clear]),
                         center: c, startRadius: 0, endRadius: 90
                     )
                 )
                 ctx.fill(
                     Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)),
-                    with: .color(Color(hex: 0xFFE9A8, alpha: 0.9))
+                    with: .color(Color(hex: 0xFFE9A8, alpha: 0.9 * scene.sunStrength))
                 )
             }
 
@@ -337,40 +373,66 @@ struct SkyDecor: View {
                 )
             }
 
+            if scene.overcast {
+                var ceiling = ctx
+                ceiling.addFilter(.blur(radius: 22))
+                ceiling.fill(
+                    Path(CGRect(x: -30, y: -30, width: w + 60, height: h * 0.5 + 30)),
+                    with: .color(scene.cloudTone.opacity(0.55))
+                )
+            }
+
             if scene.clouds > 0 {
                 var layer = ctx
-                layer.addFilter(.blur(radius: 14))
-                let tone: Color = scene.darkClouds ? Color(hex: 0x0B1220, alpha: 0.38) : .white.opacity(0.16)
+                layer.addFilter(.blur(radius: 4))
+                let sun: CGPoint = orb(w, h)
+                let base: CGFloat = min(w * 0.55, 190)
                 for i in 0 ..< scene.clouds {
-                    let cw: CGFloat = w * (0.45 + rng.next() * 0.35)
-                    let ch: CGFloat = h * (0.16 + rng.next() * 0.12)
-                    let slot: CGFloat = CGFloat(i) / CGFloat(scene.clouds)
-                    let jitter: CGFloat = rng.next() * 30
-                    let x: CGFloat = slot * w - cw * 0.25 + jitter
-                    let y: CGFloat = h * (0.02 + rng.next() * 0.3)
-                    layer.fill(Path(ellipseIn: CGRect(x: x, y: y, width: cw, height: ch)), with: .color(tone))
+                    let cw: CGFloat = base * (0.75 + rng.next() * 0.45)
+                    var cx: CGFloat = (CGFloat(i) + 0.5) / CGFloat(scene.clouds) * w + (rng.next() - 0.5) * 30
+                    var cy: CGFloat = h * (0.12 + rng.next() * 0.22)
+                    // Partly cloudy: park the first cloud over the sun so it peeks out from behind
+                    if i == 0 && (scene.hasSun || scene.hasMoon) {
+                        cx = sun.x - 6
+                        cy = sun.y + 10
+                    }
+                    layer.fill(cloudPuff(cx, cy, cw), with: .color(scene.cloudTone))
                 }
             }
 
             if scene.rainDrops > 0 {
                 for _ in 0 ..< scene.rainDrops {
-                    let x: CGFloat = rng.next() * (w + 20)
-                    let y: CGFloat = rng.next() * h
-                    let len: CGFloat = 7 + rng.next() * 9
-                    let a: Double = 0.18 + rng.unit() * 0.2
+                    let x: CGFloat = rng.next() * (w + 30)
+                    let y: CGFloat = h * 0.15 + rng.next() * h * 0.85
+                    let len: CGFloat = 9 + rng.next() * 10
+                    let a: Double = 0.3 + rng.unit() * 0.3
                     var p = Path()
                     p.move(to: CGPoint(x: x, y: y))
                     p.addLine(to: CGPoint(x: x - len * 0.28, y: y + len))
-                    ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: a)), lineWidth: 1)
+                    ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: a)), lineWidth: 1.3)
                 }
+            }
+
+            if scene == .storm {
+                let bx: CGFloat = w * 0.68
+                let by: CGFloat = h * 0.22
+                var bolt = Path()
+                bolt.move(to: CGPoint(x: bx, y: by))
+                bolt.addLine(to: CGPoint(x: bx - 12, y: by + 26))
+                bolt.addLine(to: CGPoint(x: bx - 2, y: by + 26))
+                bolt.addLine(to: CGPoint(x: bx - 14, y: by + 52))
+                var glow = ctx
+                glow.addFilter(.blur(radius: 6))
+                glow.stroke(bolt, with: .color(Color(hex: 0xFFF3B0, alpha: 0.7)), lineWidth: 5)
+                ctx.stroke(bolt, with: .color(Color(hex: 0xFFFBE0, alpha: 0.95)), lineWidth: 1.8)
             }
 
             if scene.snowFlakes > 0 {
                 for _ in 0 ..< scene.snowFlakes {
                     let x: CGFloat = rng.next() * w
-                    let y: CGFloat = rng.next() * h
-                    let r: CGFloat = 1.2 + rng.next() * 2.2
-                    let a: Double = 0.35 + rng.unit() * 0.45
+                    let y: CGFloat = h * 0.1 + rng.next() * h * 0.9
+                    let r: CGFloat = 1.8 + rng.next() * 2.6
+                    let a: Double = 0.5 + rng.unit() * 0.45
                     ctx.fill(
                         Path(ellipseIn: CGRect(x: x, y: y, width: r, height: r)),
                         with: .color(Color.white.opacity(a))
@@ -384,8 +446,8 @@ struct SkyDecor: View {
                 for i in 0 ..< 3 {
                     let y: CGFloat = h * (0.35 + CGFloat(i) * 0.2)
                     layer.fill(
-                        Path(roundedRect: CGRect(x: -20, y: y, width: w + 40, height: 18), cornerRadius: 9),
-                        with: .color(.white.opacity(0.12))
+                        Path(roundedRect: CGRect(x: -20, y: y, width: w + 40, height: 22), cornerRadius: 11),
+                        with: .color(.white.opacity(0.22))
                     )
                 }
             }
@@ -418,9 +480,21 @@ private struct SolaraWidgetBackground: ViewModifier {
         return SkyScene.of(code: s.code, day: s.daytime)
     }
 
+    /// Cloudy, rainy and snowy skies get darker after sunset instead of staying daytime grey
+    private var nightDim: Bool {
+        guard let s = snapshot else { return false }
+        return !s.daytime && !scene.hasMoon
+    }
+
     private var sky: some View {
         ZStack {
             LinearGradient(colors: scene.colors, startPoint: .top, endPoint: .bottom)
+            if nightDim {
+                LinearGradient(
+                    colors: [Color(hex: 0x03060F, alpha: 0.62), Color(hex: 0x070C1F, alpha: 0.45)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
             SkyDecor(scene: scene, family: family)
         }
     }
