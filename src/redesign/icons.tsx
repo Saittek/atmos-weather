@@ -114,6 +114,8 @@ export const Icon = {
   radar: ({ size = 22 }: P) => svg(size, <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12l6-6" /></>),
   explore: ({ size = 22 }: P) =>
     svg(size, <path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z" />),
+  car: ({ size = 22 }: P) =>
+    svg(size, <><path d="M5 16V11.5L7 6.5h10l2 5V16M3.5 16h17v2.5h-17z" /><path d="M5 11.5h14" /><circle cx="7.5" cy="14" r="0.6" /><circle cx="16.5" cy="14" r="0.6" /></>),
   bell: ({ size = 22 }: P) =>
     svg(size, <path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z" />),
   globe: ({ size = 20 }: P) =>
