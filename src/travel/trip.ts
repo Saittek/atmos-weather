@@ -16,6 +16,8 @@ export interface Place {
 
 export interface DriveRoute {
   provider: string
+  /** Road name from Apple Maps, when it gives one */
+  name?: string
   distanceM: number
   durationS: number
   coords: LatLon[]
@@ -85,33 +87,33 @@ export interface PointWx {
 
 // ── route ───────────────────────────────────────────────────────────
 
-async function legViaWorker(a: Place, b: Place): Promise<DriveRoute | null> {
+async function legViaWorker(a: Place, b: Place): Promise<DriveRoute[] | null> {
   const q = `flat=${a.lat.toFixed(5)}&flon=${a.lon.toFixed(5)}&tlat=${b.lat.toFixed(5)}&tlon=${b.lon.toFixed(5)}`
   const res = await fetch(`${getApiBase()}/api/route?${q}`, { headers: { Accept: 'application/json' } })
   if (!res.ok) return null
   const ct = res.headers.get('content-type') || ''
   if (!ct.includes('json')) return null
   const j = await res.json()
-  return j.route ?? null
+  if (Array.isArray(j.routes) && j.routes.length) return j.routes
+  return j.route ? [j.route] : null
 }
 
-async function legViaOsrm(a: Place, b: Place): Promise<DriveRoute | null> {
-  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`
+async function legViaOsrm(a: Place, b: Place): Promise<DriveRoute[] | null> {
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=true`
   const res = await fetch(url)
   if (!res.ok) return null
   const j = await res.json()
-  const r = j.routes?.[0]
-  if (!r) return null
-  return {
+  const routes = (j.routes || []).slice(0, 3).map((r: { distance: number; duration: number; geometry: { coordinates: number[][] } }) => ({
     provider: 'osrm',
     distanceM: r.distance,
     durationS: r.duration,
-    coords: r.geometry.coordinates.map(([lon, lat]: number[]) => [lat, lon] as LatLon),
-  }
+    coords: r.geometry.coordinates.map(([lon, lat]) => [lat, lon] as LatLon),
+  }))
+  return routes.length ? routes : null
 }
 
-async function leg(a: Place, b: Place): Promise<DriveRoute> {
-  let r: DriveRoute | null = null
+async function leg(a: Place, b: Place): Promise<DriveRoute[]> {
+  let r: DriveRoute[] | null = null
   try {
     r = await legViaWorker(a, b)
   } catch {
@@ -128,14 +130,22 @@ async function leg(a: Place, b: Place): Promise<DriveRoute> {
   return r
 }
 
-export async function fetchDrive(points: Place[]): Promise<DriveRoute> {
+/**
+ * Route options for the trip, fastest first. A straight A→B trip can have up to three;
+ * a trip with a stop joins the fastest way through each leg.
+ */
+export async function fetchDrives(points: Place[]): Promise<DriveRoute[]> {
   const legs = await Promise.all(points.slice(1).map((p, i) => leg(points[i], p)))
-  return {
-    provider: legs[0].provider,
-    distanceM: legs.reduce((s, l) => s + l.distanceM, 0),
-    durationS: legs.reduce((s, l) => s + l.durationS, 0),
-    coords: legs.flatMap((l, i) => (i === 0 ? l.coords : l.coords.slice(1))),
-  }
+  if (legs.length === 1) return [...legs[0]].sort((x, y) => x.durationS - y.durationS)
+  const fastest = legs.map((l) => [...l].sort((x, y) => x.durationS - y.durationS)[0])
+  return [
+    {
+      provider: fastest[0].provider,
+      distanceM: fastest.reduce((s, l) => s + l.distanceM, 0),
+      durationS: fastest.reduce((s, l) => s + l.durationS, 0),
+      coords: fastest.flatMap((l, i) => (i === 0 ? l.coords : l.coords.slice(1))),
+    },
+  ]
 }
 
 // ── geometry ───────────────────────────────────────────────────────────

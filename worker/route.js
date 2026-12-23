@@ -7,7 +7,7 @@
  *   MAPS_PRIVATE_KEY — that key's .p8 contents
  * Without those it falls back to the public OSRM router so the feature still works.
  *
- * Returns { provider, distanceM, durationS, coords: [[lat, lon], ...] } with coords thinned to ≤ 500 points.
+ * Each route is { provider, distanceM, durationS, name, coords: [[lat, lon], ...] } with coords thinned to ≤ 500 points.
  */
 
 function pemToArrayBuffer(pem) {
@@ -71,59 +71,70 @@ function thin(coords, max = 500) {
   return out
 }
 
-async function appleRoute(env, from, to) {
-  const token = await mapsAccessToken(env)
-  const q = new URLSearchParams({
-    origin: `${from.lat},${from.lon}`,
-    destination: `${to.lat},${to.lon}`,
-    transportType: 'Automobile',
-  })
-  const res = await fetch(`https://maps-api.apple.com/v1/directions?${q}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
-  if (!res.ok) throw new Error(`apple directions ${res.status}`)
-  const j = await res.json()
-  const route = j.routes?.[0]
-  if (!route) throw new Error('apple: no route')
+function appleCoords(j, route) {
   const coords = []
   for (const si of route.stepIndexes || []) {
     const step = j.steps?.[si]
     const path = step ? j.stepPaths?.[step.stepPathIndex] : null
     for (const p of path || []) coords.push([p.latitude, p.longitude])
   }
-  if (coords.length < 2) throw new Error('apple: empty path')
-  return {
-    provider: 'apple',
-    distanceM: Number(route.distanceMeters) || 0,
-    durationS: Number(route.durationSeconds) || 0,
-    name: route.name || '',
-    coords: thin(coords),
-  }
+  return coords
 }
 
-async function osrmRoute(from, to) {
-  const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`
+async function appleRoutes(env, from, to) {
+  const token = await mapsAccessToken(env)
+  const q = new URLSearchParams({
+    origin: `${from.lat},${from.lon}`,
+    destination: `${to.lat},${to.lon}`,
+    transportType: 'Automobile',
+    requestsAlternateRoutes: 'true',
+  })
+  const res = await fetch(`https://maps-api.apple.com/v1/directions?${q}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error(`apple directions ${res.status}`)
+  const j = await res.json()
+  const routes = (j.routes || [])
+    .map((route) => ({
+      provider: 'apple',
+      distanceM: Number(route.distanceMeters) || 0,
+      durationS: Number(route.durationSeconds) || 0,
+      name: route.name || '',
+      coords: thin(appleCoords(j, route)),
+    }))
+    .filter((r) => r.coords.length >= 2)
+  if (!routes.length) throw new Error('apple: no route')
+  return routes.slice(0, 3)
+}
+
+async function osrmRoutes(from, to) {
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&alternatives=true`
   const res = await fetch(url, { headers: { 'User-Agent': 'Solara Weather (travel)' } })
   if (!res.ok) throw new Error(`osrm ${res.status}`)
   const j = await res.json()
-  const r = j.routes?.[0]
-  if (!r) throw new Error('osrm: no route')
-  return {
+  const routes = (j.routes || []).map((r) => ({
     provider: 'osrm',
     distanceM: r.distance,
     durationS: r.duration,
     name: '',
     coords: thin(r.geometry.coordinates.map(([lon, lat]) => [lat, lon])),
-  }
+  }))
+  if (!routes.length) throw new Error('osrm: no route')
+  return routes.slice(0, 3)
 }
 
-export async function getDrivingRoute(env, from, to) {
+/** Up to three driving routes, fastest first. */
+export async function getDrivingRoutes(env, from, to) {
   if (isAppleMapsConfigured(env)) {
     try {
-      return await appleRoute(env, from, to)
+      return await appleRoutes(env, from, to)
     } catch (e) {
       console.error('apple route failed, using fallback', e)
     }
   }
-  return osrmRoute(from, to)
+  return osrmRoutes(from, to)
+}
+
+export async function getDrivingRoute(env, from, to) {
+  return (await getDrivingRoutes(env, from, to))[0]
 }

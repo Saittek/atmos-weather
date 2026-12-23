@@ -7,13 +7,14 @@ import { Icon } from '../redesign/icons'
 import { TabBar } from '../redesign/TabBar'
 import { sceneFor, type SceneKey } from '../redesign/scene'
 import { RouteMap } from './RouteMap'
+import { TimeDial, dayStart } from './TimeDial'
 import {
   COND_COLOUR,
   COND_LABEL,
   DARK_COLOUR,
   bestDeparture,
   departures,
-  fetchDrive,
+  fetchDrives,
   fetchSampleWeather,
   fmtClock,
   fmtDuration,
@@ -35,7 +36,6 @@ import './travel.css'
 
 type Units = 'metric' | 'imperial'
 type Screen = 'plan' | 'route' | 'best'
-type Leave = 'now' | 'hour' | 'morning' | 'pick'
 
 function readPrefs(): { units: Units; last: LocationResult | null } {
   try {
@@ -57,17 +57,9 @@ const deg = (c: number, u: Units) => Math.round(u === 'imperial' ? c * 1.8 + 32 
 const dist = (m: number, u: Units) => (u === 'imperial' ? `${Math.round(m / 1609.34)} mi` : `${Math.round(m / 1000)} km`)
 const speed = (k: number, u: Units) => (u === 'imperial' ? `${Math.round(k / 1.609)} mph` : `${Math.round(k)} km/h`)
 
-function nextMorning(): number {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  d.setHours(9, 0, 0, 0)
-  return Math.floor(d.getTime() / 1000)
-}
-
-function localInputValue(t: number): string {
-  const d = new Date(t * 1000)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+/** next half hour from now */
+function nextHalfHour(): number {
+  return Math.ceil(Date.now() / 1800000) * 1800
 }
 
 function dayWord(t: number): string {
@@ -159,10 +151,12 @@ function PlaceField({ label, value, onPick, onClear }: { label: string; value: P
 // ── page ───────────────────────────────────────────────────────────
 
 interface Trip {
-  route: DriveRoute
-  samples: Sample[]
+  routes: DriveRoute[]
+  samplesBy: Sample[][]
   points: Place[]
 }
+
+const FORECAST_LIMIT_S = 3 * 86400
 
 export function TravelPage() {
   const prefs = useMemo(readPrefs, [])
@@ -172,9 +166,11 @@ export function TravelPage() {
   const [to, setTo] = useState<Place | null>(null)
   const [stop, setStop] = useState<Place | null>(null)
   const [showStop, setShowStop] = useState(false)
-  const [leave, setLeave] = useState<Leave>('now')
-  const [picked, setPicked] = useState<number>(() => Math.ceil(Date.now() / 3600000) * 3600 + 3600)
+  const [leaveNow, setLeaveNow] = useState(true)
+  const [picked, setPicked] = useState<number>(nextHalfHour)
   const [trip, setTrip] = useState<Trip | null>(null)
+  const [choice, setChoice] = useState(0)
+  const [dialOpen, setDialOpen] = useState(false)
   const [depart, setDepart] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -184,12 +180,21 @@ export function TravelPage() {
 
   useEffect(() => () => namer.current?.abort(), [])
 
-  const departAt = (): number => {
-    const now = Math.floor(Date.now() / 1000)
-    if (leave === 'hour') return Math.ceil(now / 3600) * 3600 + 3600
-    if (leave === 'morning') return nextMorning()
-    if (leave === 'pick') return Math.max(now, picked)
-    return now
+  const nowS = () => Math.floor(Date.now() / 1000)
+  const departAt = (): number => (leaveNow ? nowS() : Math.max(nowS(), picked))
+
+  const startNaming = (samples: Sample[]) => {
+    namer.current?.abort()
+    if (samples.slice(1, -1).every((x) => x.name)) return
+    const ctl = new AbortController()
+    namer.current = ctl
+    void nameSamples(samples, () => setNamesTick((n) => n + 1), ctl.signal)
+  }
+
+  const chooseRoute = (i: number) => {
+    if (!trip || i === choice || !trip.routes[i]) return
+    setChoice(i)
+    startNaming(trip.samplesBy[i])
   }
 
   async function check(f = from, t = to, s = showStop ? stop : null) {
@@ -199,23 +204,27 @@ export function TravelPage() {
     namer.current?.abort()
     try {
       const points = [f, ...(s ? [s] : []), t]
-      const route = await fetchDrive(points)
-      const samples = samplePoints(route)
-      samples[0].name = f.name
-      samples[samples.length - 1].name = t.name
-      await fetchSampleWeather(samples)
+      const routes = await fetchDrives(points)
+      const samplesBy = routes.map((route) => {
+        const samples = samplePoints(route)
+        samples[0].name = f.name
+        samples[samples.length - 1].name = t.name
+        return samples
+      })
+      // one forecast request covers every point on every route option
+      await fetchSampleWeather(samplesBy.flat())
       const d = departAt()
-      const last = samples[0].hours?.time.at(-1) ?? 0
-      if (d + route.durationS > last + 3600) throw new Error('That trip goes past the end of the forecast. Pick a time within the next three days.')
-      setTrip({ route, samples, points })
+      const last = samplesBy[0][0].hours?.time.at(-1) ?? 0
+      if (d + routes[0].durationS > last + 3600) throw new Error('That trip goes past the end of the forecast. Pick a time within the next three days.')
+      setTrip({ routes, samplesBy, points })
+      setChoice(0)
       setDepart(d)
+      setDialOpen(false)
       setScreen('route')
-      const r: RecentTrip = { from: f, stop: s, to: t, durationS: route.durationS }
+      const r: RecentTrip = { from: f, stop: s, to: t, durationS: routes[0].durationS }
       saveRecent(r)
       setRecent(loadRecent())
-      const ctl = new AbortController()
-      namer.current = ctl
-      void nameSamples(samples, () => setNamesTick((n) => n + 1), ctl.signal)
+      startNaming(samplesBy[0])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong checking that drive.')
     } finally {
@@ -223,18 +232,25 @@ export function TravelPage() {
     }
   }
 
+  const route = trip?.routes[choice] ?? null
+  const samples = trip?.samplesBy[choice] ?? null
   const plan: TripPlan | null = useMemo(
-    () => (trip ? planFor(trip.route, trip.samples, depart) : null),
+    () => (route && samples ? planFor(route, samples, depart) : null),
     // names arrive later; the plan itself only depends on route + time
+    [route, samples, depart],
+  )
+  /** the same departure on every route option, to compare them */
+  const routePlans = useMemo(
+    () => (trip ? trip.routes.map((r, i) => planFor(r, trip.samplesBy[i], depart)) : []),
     [trip, depart],
   )
 
   const options = useMemo(() => {
-    if (!trip) return []
+    if (!route || !samples) return []
     const now = Math.floor(Date.now() / 1000)
     const base = Math.max(now, Math.min(depart, now + 36 * 3600)) - 3 * 3600
-    return bestDeparture(trip.route, trip.samples, departures(Math.max(now, base), 12))
-  }, [trip, depart])
+    return bestDeparture(route, samples, departures(Math.max(now, base), 12))
+  }, [route, samples, depart])
   const best = useMemo(() => options.reduce<TripPlan | null>((b, o) => (!b || o.score < b.score - 0.3 ? o : b), null), [options])
 
   const routeScene: SceneKey = useMemo(() => {
@@ -258,7 +274,7 @@ export function TravelPage() {
   }
 
   // ── plan screen ──
-  if (screen === 'plan' || !trip || !plan) {
+  if (screen === 'plan' || !trip || !plan || !route) {
     return (
       <div className="sx tv">
         <SkyBackground scene="partly" phase="day" />
@@ -278,34 +294,36 @@ export function TravelPage() {
             )}
           </section>
           <span className="sx-label tv-lbl">Leaving</span>
-          <div className="rt-pills" role="group" aria-label="Leaving">
-            {(
-              [
-                ['now', 'Now'],
-                ['hour', `At ${fmtClock(Math.ceil(Date.now() / 3600000) * 3600 + 3600)}`],
-                ['morning', 'Tomorrow 9 AM'],
-                ['pick', 'Pick a time'],
-              ] as [Leave, string][]
-            ).map(([k, l]) => (
-              <button key={k} type="button" className={`sx-pill${leave === k ? ' is-on' : ''}`} aria-pressed={leave === k} onClick={() => setLeave(k)}>
-                {l}
-              </button>
-            ))}
+          <div className="rt-pills" role="group" aria-label="Leaving day">
+            <button type="button" className={`sx-pill${leaveNow ? ' is-on' : ''}`} aria-pressed={leaveNow} onClick={() => setLeaveNow(true)}>
+              Now
+            </button>
+            {[0, 1, 2].map((i) => {
+              const d0 = dayStart(nowS()) + i * 86400
+              const on = !leaveNow && dayStart(picked) === d0
+              const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d0 * 1000).toLocaleDateString(undefined, { weekday: 'long' })
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`sx-pill${on ? ' is-on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => {
+                    setLeaveNow(false)
+                    // keep the same clock time on the new day
+                    const tod = leaveNow ? nextHalfHour() - dayStart(nextHalfHour()) : picked - dayStart(picked)
+                    setPicked(Math.max(nowS(), d0 + tod))
+                  }}
+                >
+                  {label}
+                </button>
+              )
+            })}
           </div>
-          {leave === 'pick' && (
-            <label className="rt-in tv-time">
-              <small>Leaving at</small>
-              <input
-                type="datetime-local"
-                value={localInputValue(picked)}
-                min={localInputValue(Math.floor(Date.now() / 1000))}
-                max={localInputValue(Math.floor(Date.now() / 1000) + 3 * 86400)}
-                onChange={(e) => {
-                  const t = new Date(e.target.value).getTime()
-                  if (Number.isFinite(t)) setPicked(Math.floor(t / 1000))
-                }}
-              />
-            </label>
+          {!leaveNow && (
+            <section className="sx-card sx-glass tv-dialcard">
+              <TimeDial value={picked} min={nowS()} max={nowS() + FORECAST_LIMIT_S} onChange={setPicked} />
+            </section>
           )}
           {error && (
             <div className="sx-card sx-glass sx-alert" role="alert">
@@ -427,9 +445,29 @@ export function TravelPage() {
           </button>
           <h1 className="tv-title">{title}</h1>
           <p>
-            {dist(trip.route.distanceM, units)} · {fmtDuration(trip.route.durationS)} · leaving {fmtClock(plan.depart)} {dayWord(plan.depart)}
+            {dist(route.distanceM, units)} · {fmtDuration(route.durationS)} ·{' '}
+            <button type="button" className="tv-when" aria-expanded={dialOpen} onClick={() => setDialOpen((o) => !o)}>
+              leaving {fmtClock(plan.depart)} {dayWord(plan.depart)} <span aria-hidden="true">▾</span>
+            </button>
           </p>
         </header>
+        {dialOpen && (
+          <section className="sx-card sx-glass tv-dialcard">
+            <div className="rt-pills" role="group" aria-label="Leaving day">
+              {[0, 1, 2].map((i) => {
+                const d0 = dayStart(nowS()) + i * 86400
+                const on = dayStart(depart) === d0
+                const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(d0 * 1000).toLocaleDateString(undefined, { weekday: 'long' })
+                return (
+                  <button key={i} type="button" className={`sx-pill${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => setDepart(Math.max(nowS(), d0 + (depart - dayStart(depart))))}>
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            <TimeDial value={depart} min={nowS()} max={nowS() + FORECAST_LIMIT_S - route.durationS} onChange={setDepart} />
+          </section>
+        )}
         {worst?.wx ? (
           <div className="sx-card sx-glass sx-alert">
             <Icon.warn />
@@ -451,8 +489,27 @@ export function TravelPage() {
           </div>
         )}
         <section className="sx-card sx-glass tv-mapcard" aria-label="Route map">
-          <RouteMap route={trip.route} plan={plan} units={units} />
+          <RouteMap routes={trip.routes} choice={choice} plan={plan} units={units} onChoose={chooseRoute} />
         </section>
+        {trip.routes.length > 1 && (
+          <section className="sx-card sx-glass tv-routes" aria-label="Route options">
+            {trip.routes.map((r, i) => {
+              const p = routePlans[i]
+              const rough = p?.worst?.wx ? COND_LABEL[p.worst.wx.cond] : 'No rough weather'
+              const extra = Math.round((r.durationS - trip.routes[0].durationS) / 60)
+              return (
+                <button key={i} type="button" className={`tv-route${i === choice ? ' is-on' : ''}`} aria-pressed={i === choice} onClick={() => chooseRoute(i)}>
+                  <b>{r.name ? r.name : i === 0 ? 'Fastest' : `Option ${i + 1}`}</b>
+                  <small>
+                    {fmtDuration(r.durationS)}
+                    {extra > 0 ? ` (+${extra} min)` : ''} · {dist(r.distanceM, units)}
+                  </small>
+                  <small className={p?.worst ? 'is-warn' : undefined}>{rough}</small>
+                </button>
+              )
+            })}
+          </section>
+        )}
         <section className="sx-card sx-glass tv-stops" aria-label="Along the way">
           {plan.legs.map((l, i) => {
             const w = l.wx
@@ -480,7 +537,7 @@ export function TravelPage() {
         </div>
         <p className="rt-note">
           Forecast at each point for the time you'll get there. Check road reports before you go.
-          {trip.route.provider === 'apple' ? ' Route by Apple Maps.' : ' Route © OpenStreetMap contributors.'}
+          {route.provider === 'apple' ? ' Route by Apple Maps.' : ' Route © OpenStreetMap contributors.'}
         </p>
       </main>
       <TabBar active="travel" />

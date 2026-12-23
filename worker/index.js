@@ -12,7 +12,7 @@ import { computeIssPasses } from './iss-passes.js'
 import { fetchGoogleWeatherMapped, googleWeatherApiKey } from './google-weather.js'
 import { fetchOpenMeteoBackup } from './open-meteo-backup.js'
 import { fetchEcccForecast, looksCanadian } from './eccc-forecast.js'
-import { getDrivingRoute, isAppleMapsConfigured } from './route.js'
+import { getDrivingRoutes, isAppleMapsConfigured } from './route.js'
 
 
 const TOKEN_DAYS = 30
@@ -944,8 +944,8 @@ export default {
           return err('flat, flon, tlat and tlon required', 400)
         }
         try {
-          const route = await getDrivingRoute(env, from, to)
-          return json({ route }, 200, { 'Cache-Control': 'public, max-age=900', 'Access-Control-Allow-Origin': '*' })
+          const routes = await getDrivingRoutes(env, from, to)
+          return json({ route: routes[0], routes }, 200, { 'Cache-Control': 'public, max-age=900', 'Access-Control-Allow-Origin': '*' })
         } catch (e) {
           console.error('route', e?.message || e)
           return json({ route: null, error: 'No driving route found' }, 200, { 'Access-Control-Allow-Origin': '*' })

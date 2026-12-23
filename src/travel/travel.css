@@ -52,3 +52,37 @@
 @media (min-width: 900px) {
   .tv-mapcard { height: 380px; }
 }
+
+/* Leaving-time dial */
+.tv-dialcard { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tv-dial { position: relative; }
+.tv-dial-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tv-dial-btn { width: 48px; height: 48px; border-radius: 24px; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--sx-line); font-size: 24px; font-weight: 500; }
+.tv-dial-btn:disabled { opacity: 0.35; }
+.tv-dial-time { font-size: 34px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.tv-dial-strip {
+  display: flex; align-items: flex-end; height: 58px; margin-top: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+.tv-dial-strip::-webkit-scrollbar { display: none; }
+.tv-dial-strip:focus-visible { outline: 2px solid rgba(255, 215, 106, 0.7); outline-offset: 2px; border-radius: 8px; }
+.tv-dial-pad { flex: 0 0 calc(50% - 7px); }
+.tv-tick { flex: 0 0 14px; height: 14px; position: relative; scroll-snap-align: center; display: flex; justify-content: center; }
+.tv-tick::after { content: ''; position: absolute; bottom: 0; width: 2px; height: 100%; border-radius: 1px; background: rgba(255, 255, 255, 0.35); }
+.tv-tick.is-q { height: 22px; }
+.tv-tick.is-q::after { background: rgba(255, 255, 255, 0.55); }
+.tv-tick.is-hour { height: 30px; }
+.tv-tick.is-hour::after { background: rgba(255, 255, 255, 0.85); }
+.tv-tick em { position: absolute; bottom: 34px; font-style: normal; font-size: 12px; white-space: nowrap; color: var(--sx-muted); }
+.tv-dial-needle { position: absolute; left: 50%; bottom: 0; width: 4px; height: 40px; margin-left: -2px; border-radius: 2px; background: #FFD76A; box-shadow: 0 0 8px rgba(255, 215, 106, 0.6); pointer-events: none; }
+.tv-when { display: inline; padding: 0; font: inherit; color: #FFE7A3; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 231, 163, 0.5); }
+
+/* Route options */
+.tv-routes { padding: 6px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.tv-route { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; text-align: left; color: inherit; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; min-height: 44px; }
+.tv-route.is-on { background: rgba(255, 215, 106, 0.14); border-color: rgba(255, 215, 106, 0.6); }
+.tv-route b { font-size: 15px; font-weight: 600; }
+.tv-route small { font-size: 13px; color: var(--sx-muted); }
+.tv-route small.is-warn { color: #FFC98A; }
