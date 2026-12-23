@@ -14,7 +14,7 @@ export function TabBar({
   alertCount = 0,
   onSheet,
 }: {
-  active: 'today' | 'radar' | 'explore'
+  active: 'today' | 'radar' | 'travel' | 'explore'
   alertCount?: number
   onSheet?: (s: HomeSheet) => void
 }) {
@@ -32,6 +32,10 @@ export function TabBar({
       <Link to="/radar" className={`sx-tab ${active === 'radar' ? 'is-on' : ''}`} aria-current={active === 'radar' ? 'page' : undefined}>
         <Icon.radar />
         Radar
+      </Link>
+      <Link to="/travel" className={`sx-tab ${active === 'travel' ? 'is-on' : ''}`} aria-current={active === 'travel' ? 'page' : undefined}>
+        <Icon.car />
+        Travel
       </Link>
       <Link to="/explore" className={`sx-tab ${active === 'explore' ? 'is-on' : ''}`} aria-current={active === 'explore' ? 'page' : undefined}>
         <Icon.explore />

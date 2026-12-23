@@ -12,6 +12,7 @@ import { computeIssPasses } from './iss-passes.js'
 import { fetchGoogleWeatherMapped, googleWeatherApiKey } from './google-weather.js'
 import { fetchOpenMeteoBackup } from './open-meteo-backup.js'
 import { fetchEcccForecast, looksCanadian } from './eccc-forecast.js'
+import { getDrivingRoute, isAppleMapsConfigured } from './route.js'
 
 
 const TOKEN_DAYS = 30
@@ -697,6 +698,7 @@ export default {
               Boolean(env.APNS_BUNDLE_ID) &&
               Boolean(env.APNS_PRIVATE_KEY),
             googleWeather: Boolean(googleWeatherApiKey(env)),
+            appleMaps: isAppleMapsConfigured(env),
           },
           ship: {
             pushEntitlementNote:
@@ -929,6 +931,24 @@ export default {
           console.error('open-meteo-backup', e?.message || e)
           const status = googleError?.status >= 400 && googleError?.status < 600 ? googleError.status : 502
           return json({ error: googleError?.message || 'Forecast unavailable' }, status)
+        }
+      }
+
+      // ── Driving route for the Travel tab (Apple Maps when configured) ──
+      if (path === '/api/route' && method === 'GET') {
+        const q = new URL(request.url).searchParams
+        const n = (k) => parseFloat(q.get(k) || '')
+        const from = { lat: n('flat'), lon: n('flon') }
+        const to = { lat: n('tlat'), lon: n('tlon') }
+        if (![from.lat, from.lon, to.lat, to.lon].every(Number.isFinite)) {
+          return err('flat, flon, tlat and tlon required', 400)
+        }
+        try {
+          const route = await getDrivingRoute(env, from, to)
+          return json({ route }, 200, { 'Cache-Control': 'public, max-age=900', 'Access-Control-Allow-Origin': '*' })
+        } catch (e) {
+          console.error('route', e?.message || e)
+          return json({ route: null, error: 'No driving route found' }, 200, { 'Access-Control-Allow-Origin': '*' })
         }
       }
 

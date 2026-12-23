@@ -24,6 +24,7 @@ const RadarPage = lazy(() => import('./pages/RadarPage'))
 const GlobePage = lazy(() => import('./pages/GlobePage'))
 const StormChaserPage = lazy(() => import('./pages/StormChaserPage'))
 const StargazePage = lazy(() => import('./pages/StargazePage'))
+const TravelPage = lazy(() => import('./travel/TravelPage').then((m) => ({ default: m.TravelPage })))
 
 function RouteFallback() {
   const msg = translate(detectLocale(), 'app.loading')
@@ -98,6 +99,8 @@ export default function App() {
           <Route path="/chase" element={<StormChaserPage />} />
           <Route path="/chase-classic" element={<Navigate to="/chase" replace />} />
           <Route path="/storm" element={<StormChaserPage />} />
+          <Route path="/travel" element={<TravelPage />} />
+          <Route path="/trip" element={<TravelPage />} />
           <Route path="/stargaze" element={<StargazePage />} />
           <Route path="/stargaze-classic" element={<Navigate to="/stargaze" replace />} />
           <Route path="/astro" element={<StargazePage />} />
