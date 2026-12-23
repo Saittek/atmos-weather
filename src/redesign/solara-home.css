@@ -57,6 +57,7 @@
 .sx-cloud.is-still { animation: none; }
 .sx-ceiling { position: absolute; inset: 0 0 auto 0; height: 65%; pointer-events: none; }
 .sx-ceiling.is-grey { background: linear-gradient(180deg, rgba(160, 171, 188, 0.92) 0%, rgba(150, 162, 180, 0.6) 55%, rgba(150, 162, 180, 0) 100%); }
+.sx-ceiling.is-severe { background: linear-gradient(180deg, rgba(14, 22, 20, 0.92) 0%, rgba(20, 30, 27, 0.6) 55%, rgba(20, 30, 27, 0) 100%); }
 .sx-ceiling.is-dark { background: linear-gradient(180deg, rgba(40, 47, 66, 0.85) 0%, rgba(40, 47, 66, 0.45) 55%, rgba(40, 47, 66, 0) 100%); }
 .sx-fog { position: absolute; left: 0; width: max(800px, 180vw); border-radius: 50%; filter: blur(32px); background: #e2e7ef; animation: sx-fog ease-in-out infinite alternate; }
 .sx-rain { position: absolute; inset: -60px; transform: rotate(9deg); }

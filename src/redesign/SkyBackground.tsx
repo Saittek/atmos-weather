@@ -37,6 +37,7 @@ const CLOUD_TONES = {
   grey: { top: '#D3DAE5', bottom: '#8E9AAD', min: 0.72, max: 0.88 },
   dark: { top: '#6E7892', bottom: '#363E54', min: 0.78, max: 0.92 },
   night: { top: '#4C577C', bottom: '#262E4C', min: 0.6, max: 0.75 },
+  severe: { top: '#46524F', bottom: '#151D1C', min: 0.85, max: 0.96 },
 } as const
 
 /** How much of the sunrise/sunset colour shows through each kind of sky */
