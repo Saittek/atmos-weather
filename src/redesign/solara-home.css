@@ -54,17 +54,29 @@
 .sx-cloud i:nth-child(2) { left: 28%; bottom: 22%; width: 48%; }
 .sx-cloud i:nth-child(3) { left: 58%; bottom: 12%; width: 34%; }
 /* Overcast: a solid low ceiling across the top of the sky */
-.sx-ceiling { position: absolute; inset: 0 0 auto 0; height: 55%; pointer-events: none; }
-.sx-ceiling.is-grey { background: linear-gradient(180deg, rgba(150, 162, 180, 0.75) 0%, rgba(150, 162, 180, 0.4) 55%, rgba(150, 162, 180, 0) 100%); }
+.sx-cloud.is-still { animation: none; }
+.sx-ceiling { position: absolute; inset: 0 0 auto 0; height: 65%; pointer-events: none; }
+.sx-ceiling.is-grey { background: linear-gradient(180deg, rgba(160, 171, 188, 0.92) 0%, rgba(150, 162, 180, 0.6) 55%, rgba(150, 162, 180, 0) 100%); }
+.sx-ceiling.is-severe { background: linear-gradient(180deg, rgba(14, 22, 20, 0.92) 0%, rgba(20, 30, 27, 0.6) 55%, rgba(20, 30, 27, 0) 100%); }
 .sx-ceiling.is-dark { background: linear-gradient(180deg, rgba(40, 47, 66, 0.85) 0%, rgba(40, 47, 66, 0.45) 55%, rgba(40, 47, 66, 0) 100%); }
 .sx-fog { position: absolute; left: 0; width: max(800px, 180vw); border-radius: 50%; filter: blur(32px); background: #e2e7ef; animation: sx-fog ease-in-out infinite alternate; }
 .sx-rain { position: absolute; inset: -60px; transform: rotate(9deg); }
+.sx-rain.is-severe { transform: rotate(20deg); }
+/* Severe storm warning: a slow red pulse around the edges of the sky */
+.sx-warnglow { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(220, 40, 40, 0.45); animation: sx-warn 2.4s ease-in-out infinite; }
 .sx-drop {
   position: absolute; top: -40px; width: 1.5px; border-radius: 2px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(214, 230, 255, 0.9));
   animation: sx-fall linear infinite;
 }
 .sx-flake { position: absolute; top: -20px; border-radius: 50%; background: #fff; animation: sx-snow linear infinite; }
+/* Blizzard: snow driven hard sideways by the wind, plus streaks of blowing snow */
+.sx-flake.is-blizzard { animation-name: sx-blizzard; }
+.sx-gust {
+  position: absolute; left: 0; width: max(520px, 70vw); border-radius: 50%; filter: blur(10px);
+  background: linear-gradient(90deg, rgba(240, 245, 252, 0) 0%, rgba(240, 245, 252, 0.75) 45%, rgba(240, 245, 252, 0) 100%);
+  animation: sx-gust linear infinite;
+}
 .sx-haze { position: absolute; inset: 0; }
 .sx-flicker { position: absolute; inset: 0; background: #e6ebff; opacity: 0; animation: sx-flicker 7s infinite; }
 .sx-flash { position: absolute; inset: 0; background: rgba(226, 232, 255, 0.5); animation: sx-strike 0.65s ease-out forwards; }
@@ -76,6 +88,9 @@
   50% { transform: translate(16px, 50vh); }
   100% { transform: translate(-8px, calc(100vh + 40px)); }
 }
+@keyframes sx-warn { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes sx-blizzard { from { transform: translate(-40vw, -20px); } to { transform: translate(70vw, calc(100vh + 40px)); } }
+@keyframes sx-gust { from { transform: translateX(-80vw); } to { transform: translateX(110vw); } }
 @keyframes sx-drift { from { transform: translateX(-540px); } to { transform: translateX(calc(100vw + 40px)); } }
 @keyframes sx-fog { from { transform: translateX(-45%); } to { transform: translateX(0); } }
 @keyframes sx-flicker { 0%, 88%, 100% { opacity: 0; } 89% { opacity: 0.35; } 90% { opacity: 0.05; } 92% { opacity: 0.25; } 95% { opacity: 0; } }
@@ -85,7 +100,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sx-sky * { animation: none !important; }
-  .sx-drop, .sx-flake { display: none; }
+  .sx-drop, .sx-flake, .sx-gust { display: none; }
 }
 
 /* ---------- Layout ---------- */
@@ -116,7 +131,13 @@
 .sx-round:not(.sx-glass) { background: rgba(255, 255, 255, 0.12); }
 
 .sx-hero { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
-.sx-temp { font-size: clamp(88px, 26vw, 120px); font-weight: 200; line-height: 1; letter-spacing: -0.05em; }
+.sx-temp { font-size: clamp(88px, 26vw, 120px); font-weight: 600; line-height: 1; letter-spacing: -0.05em; }
+/* 3D temperature: extruded depth comes from the inline text-shadow; frost is a white cap on top */
+.sx-temp3d { position: relative; padding: 0 0.06em 0.1em; }
+.sx-frost {
+  position: absolute; inset: 0; padding: inherit; color: transparent; text-shadow: none; pointer-events: none;
+  background: linear-gradient(180deg, #fff 0%, #fff 14%, rgba(255, 255, 255, 0) 26%); -webkit-background-clip: text; background-clip: text;
+}
 .sx-cond { font-size: 21px; font-weight: 500; }
 .sx-hilo { font-size: 15px; color: var(--sx-muted); }
 
@@ -332,7 +353,7 @@ p.sx-label { margin: 16px 4px 6px; }
 .dk-now { border-radius: 22px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; margin-top: 46px; }
 .dk-now-main { display: flex; align-items: center; gap: 14px; }
 .dk-now-main svg { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3)); flex-shrink: 0; }
-.dk-now-temp { font-size: 104px; font-weight: 200; line-height: 1; letter-spacing: -0.05em; }
+.dk-now-temp { font-size: 104px; font-weight: 600; line-height: 1; letter-spacing: -0.05em; }
 .dk-now-temp sup { font-size: 26px; font-weight: 400; letter-spacing: 0; vertical-align: top; position: relative; top: 14px; margin-left: 4px; }
 .dk-now-side { display: flex; flex-direction: column; gap: 3px; font-size: 15px; color: var(--sx-muted); margin-left: 6px; }
 .dk-now-side strong { font-size: 20px; font-weight: 600; color: #fff; }

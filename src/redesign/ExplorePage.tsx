@@ -6,7 +6,7 @@ import { effectiveWeatherCode } from '../utils/weatherCodes'
 import { buildStargazeBrief, gradeLabel } from '../utils/stargaze'
 import { moonPhase } from '../utils/moon'
 import { SkyBackground } from './SkyBackground'
-import { sceneFor } from './scene'
+import { sceneFor, withWind } from './scene'
 import { Icon } from './icons'
 import { TabBar } from './TabBar'
 import { SettingsCard } from './SettingsCard'
@@ -23,7 +23,11 @@ export function ExplorePage() {
   const scene = useMemo(() => {
     const c = weather?.current
     if (!c) return 'night' as const
-    return sceneFor(effectiveWeatherCode(c.weather_code, { air, humidity: c.relative_humidity_2m }), c.is_day === 1)
+    return withWind(
+      sceneFor(effectiveWeatherCode(c.weather_code, { air, humidity: c.relative_humidity_2m }), c.is_day === 1),
+      c.wind_speed_10m,
+      c.wind_gusts_10m,
+    )
   }, [weather, air])
 
   const stars = useMemo(() => {

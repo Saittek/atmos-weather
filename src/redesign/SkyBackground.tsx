@@ -37,6 +37,7 @@ const CLOUD_TONES = {
   grey: { top: '#D3DAE5', bottom: '#8E9AAD', min: 0.72, max: 0.88 },
   dark: { top: '#6E7892', bottom: '#363E54', min: 0.78, max: 0.92 },
   night: { top: '#4C577C', bottom: '#262E4C', min: 0.6, max: 0.75 },
+  severe: { top: '#46524F', bottom: '#151D1C', min: 0.85, max: 0.96 },
 } as const
 
 /** How much of the sunrise/sunset colour shows through each kind of sky */
@@ -237,6 +238,8 @@ export function SkyBackground({
   const [strike, setStrike] = useState<Strike | null>(null)
   const lightningRef = useRef(spec.lightning)
   lightningRef.current = spec.lightning
+  const severeRef = useRef(spec.severe)
+  severeRef.current = spec.severe
 
   // Random lightning strikes every 1.2–5.5 s while the storm scene is up
   useEffect(() => {
@@ -263,7 +266,7 @@ export function SkyBackground({
         window.clearTimeout(t2)
         t2 = window.setTimeout(() => setStrike(null), 650)
         loop()
-      }, 1200 + Math.random() * 4300)
+      }, severeRef.current ? 450 + Math.random() * 1500 : 1200 + Math.random() * 4300)
     }
     loop()
     return () => {
@@ -278,9 +281,10 @@ export function SkyBackground({
 
   const drops = useMemo(() => {
     if (!spec.rain) return []
-    const heavy = spec.rain === 'heavy'
-    const count = Math.round((heavy ? 170 : spec.rain === 'storm' ? 120 : 45) * k)
-    const base = heavy ? 0.36 : spec.rain === 'storm' ? 0.45 : 0.68
+    const sev = spec.rain === 'severe'
+    const heavy = spec.rain === 'heavy' || sev
+    const count = Math.round((sev ? 230 : heavy ? 170 : spec.rain === 'storm' ? 120 : 45) * k)
+    const base = sev ? 0.28 : heavy ? 0.36 : spec.rain === 'storm' ? 0.45 : 0.68
     return Array.from({ length: count }, (_, i): CSSProperties => ({
       left: `${f(rnd(i, 1) * 100)}%`,
       height: `${f((heavy ? 22 : 14) + rnd(i, 2) * (heavy ? 20 : 14), 0)}px`,
@@ -293,10 +297,11 @@ export function SkyBackground({
   const flakes = useMemo(() => {
     if (!spec.snow) return []
     const heavy = spec.snow === 'heavy'
-    const count = Math.round((heavy ? 170 : 35) * k)
+    const bliz = spec.snow === 'blizzard'
+    const count = Math.round((bliz ? 280 : heavy ? 170 : 35) * k)
     return Array.from({ length: count }, (_, i): CSSProperties => {
-      const s = (heavy ? 3 : 2.5) + rnd(i, 2) * (heavy ? 5.5 : 3.5)
-      const dur = heavy ? 3.2 + rnd(i, 3) * 3 : 8 + rnd(i, 3) * 7
+      const s = bliz ? 2 + rnd(i, 2) * 4 : (heavy ? 3 : 2.5) + rnd(i, 2) * (heavy ? 5.5 : 3.5)
+      const dur = bliz ? 0.9 + rnd(i, 3) * 0.9 : heavy ? 3.2 + rnd(i, 3) * 3 : 8 + rnd(i, 3) * 7
       return {
         left: `${f(rnd(i, 1) * 100)}%`,
         width: `${f(s)}px`,
@@ -308,15 +313,31 @@ export function SkyBackground({
     })
   }, [spec.snow, k])
 
+  // Blizzard: blowing-snow gusts streaking sideways across the sky
+  const gusts = useMemo(
+    () =>
+      spec.snow === 'blizzard'
+        ? Array.from({ length: 7 }, (_, i): CSSProperties => ({
+            top: `${f(8 + i * 12 + rnd(i, 1) * 6)}%`,
+            height: `${f(50 + rnd(i, 2) * 70, 0)}px`,
+            opacity: +f(0.35 + rnd(i, 5) * 0.35, 2),
+            animationDuration: `${f(1.6 + rnd(i, 3) * 1.4, 2)}s`,
+            animationDelay: `-${f(rnd(i, 4) * 3, 2)}s`,
+          }))
+        : [],
+    [spec.snow],
+  )
+
   // Real puffy clouds (bumps on a flat base, light on top and shaded underneath) instead of
   // blurred ovals, so a few clouds, overcast and fog all look different
   const tone = CLOUD_TONES[spec.cloudTone ?? (spec.darkClouds ? 'dark' : 'light')]
   const clouds = useMemo(
     () =>
       Array.from({ length: spec.clouds }, (_, i): CSSProperties => {
-        const w = (spec.overcast ? 250 : 200) + rnd(i, 2) * 170
+        const big = spec.overcast || spec.cloudBank
+        const w = (big ? 250 : 200) + rnd(i, 2) * 170
         return {
-          top: `${f((spec.overcast ? -8 : -2) + rnd(i, 1) * (spec.overcast ? 30 : 26))}%`,
+          top: `${f((big ? -8 : -2) + rnd(i, 1) * (big ? 30 : 26))}%`,
           width: `${f(w, 0)}px`,
           height: `${f(w * 0.5, 0)}px`,
           opacity: +f(tone.min + rnd(i, 5) * (tone.max - tone.min), 2),
@@ -326,7 +347,30 @@ export function SkyBackground({
           animationDelay: `-${f(rnd(i, 4) * 110)}s`,
         }
       }),
-    [spec.clouds, spec.overcast, tone],
+    [spec.clouds, spec.overcast, spec.cloudBank, tone],
+  )
+
+  // Overcast: a still deck of overlapping clouds across the top so the sky reads as fully
+  // covered, not a few patches. Two staggered rows; the drifting clouds pass over it.
+  const deck = useMemo(
+    () =>
+      spec.overcast
+        ? Array.from({ length: 16 }, (_, i): CSSProperties => {
+            const row = i < 8 ? 0 : 1
+            const n = i % 8
+            const w = 300 + rnd(i, 7) * 160
+            return {
+              left: `${f(-12 + n * 15 + row * 7 + rnd(i, 8) * 4)}%`,
+              top: `${f(row === 0 ? -10 + rnd(i, 9) * 6 : 12 + rnd(i, 9) * 10)}%`,
+              width: `${f(w, 0)}px`,
+              height: `${f(w * 0.5, 0)}px`,
+              opacity: +f(tone.min + rnd(i, 10) * (tone.max - tone.min) * 0.6, 2),
+              ['--ct' as string]: tone.top,
+              ['--cb' as string]: tone.bottom,
+            }
+          })
+        : [],
+    [spec.overcast, tone],
   )
 
   const stars = useMemo(
@@ -389,6 +433,14 @@ export function SkyBackground({
       {holiday === 'halloween' && (phase === 'night' || phase === 'dusk') && <Bats />}
       {sleigh && <Sleigh />}
       {spec.overcast && <div className={`sx-ceiling is-${spec.cloudTone ?? 'grey'}`} />}
+      {spec.severe && <div className="sx-warnglow" />}
+      {deck.map((s, i) => (
+        <div key={`d${i}`} className="sx-cloud is-still" style={s}>
+          <i />
+          <i />
+          <i />
+        </div>
+      ))}
       {clouds.map((s, i) => (
         <div key={i} className="sx-cloud" style={s}>
           <i />
@@ -400,14 +452,17 @@ export function SkyBackground({
         <div key={i} className="sx-fog" style={s} />
       ))}
       {drops.length > 0 && (
-        <div className="sx-rain">
+        <div className={spec.rain === 'severe' ? 'sx-rain is-severe' : 'sx-rain'}>
           {drops.map((s, i) => (
             <div key={i} className="sx-drop" style={s} />
           ))}
         </div>
       )}
       {flakes.map((s, i) => (
-        <div key={i} className="sx-flake" style={s} />
+        <div key={i} className={spec.snow === 'blizzard' ? 'sx-flake is-blizzard' : 'sx-flake'} style={s} />
+      ))}
+      {gusts.map((s, i) => (
+        <div key={i} className="sx-gust" style={s} />
       ))}
       {spec.haze ? (
         <div

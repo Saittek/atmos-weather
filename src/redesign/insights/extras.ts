@@ -20,6 +20,8 @@ export interface Extras {
   skyEffects: boolean
   /** Heads-up 20 minutes before golden hour when the sky looks clear */
   goldenHour: boolean
+  /** Colour the big temperature by how hot or cold it is (off: white) */
+  tempColour: boolean
 }
 
 const KEY = 'solara-extras-v1'
@@ -33,6 +35,7 @@ const DEFAULTS: Extras = {
   liveActivity: true,
   skyEffects: true,
   goldenHour: false,
+  tempColour: true,
 }
 
 export function readExtras(): Extras {
