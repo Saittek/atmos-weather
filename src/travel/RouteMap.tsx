@@ -7,12 +7,24 @@ import { COND_COLOUR, DARK_COLOUR, cumulative, type DriveRoute, type TripPlan } 
 const STYLE = 'https://tiles.openfreemap.org/styles/dark'
 
 /** The route drawn in the colour of the weather you'll drive through, with a dot at each town. */
-export function RouteMap({ route, plan, units }: { route: DriveRoute; plan: TripPlan | null; units: 'metric' | 'imperial' }) {
+export function RouteMap({
+  routes,
+  choice,
+  plan,
+  units,
+  onChoose,
+}: {
+  routes: DriveRoute[]
+  choice: number
+  plan: TripPlan | null
+  units: 'metric' | 'imperial'
+  onChoose: (i: number) => void
+}) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const ready = useRef(false)
-  const latest = useRef({ route, plan, units })
-  latest.current = { route, plan, units }
+  const latest = useRef({ routes, choice, plan, units, onChoose })
+  latest.current = { routes, choice, plan, units, onChoose }
 
   useEffect(() => {
     if (!el.current) return
@@ -26,6 +38,27 @@ export function RouteMap({ route, plan, units }: { route: DriveRoute; plan: Trip
     })
     map.current = m
     m.on('load', () => {
+      m.addSource('alts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
+      m.addLayer({
+        id: 'alts-line',
+        type: 'line',
+        source: 'alts',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': 'rgba(190,200,220,0.55)', 'line-width': 5 },
+      })
+      // wide invisible line so the other routes are easy to tap
+      m.addLayer({
+        id: 'alts-hit',
+        type: 'line',
+        source: 'alts',
+        paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 24 },
+      })
+      m.on('click', 'alts-hit', (e) => {
+        const i = Number(e.features?.[0]?.properties?.i)
+        if (Number.isFinite(i)) latest.current.onChoose(i)
+      })
+      m.on('mouseenter', 'alts-hit', () => (m.getCanvas().style.cursor = 'pointer'))
+      m.on('mouseleave', 'alts-hit', () => (m.getCanvas().style.cursor = ''))
       m.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addSource('towns', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       m.addLayer({
@@ -68,7 +101,9 @@ export function RouteMap({ route, plan, units }: { route: DriveRoute; plan: Trip
         paint: { 'text-color': '#FFFFFF', 'text-halo-color': 'rgba(8,16,38,0.9)', 'text-halo-width': 1.5 },
       })
       ready.current = true
-      draw(m, latest.current.route, latest.current.plan, latest.current.units, true)
+      const L = latest.current
+      draw(m, L.routes, L.choice, L.plan, L.units)
+      fit(m, L.routes)
     })
     return () => {
       ready.current = false
@@ -78,23 +113,29 @@ export function RouteMap({ route, plan, units }: { route: DriveRoute; plan: Trip
   }, [])
 
   useEffect(() => {
-    if (map.current && ready.current) draw(map.current, route, plan, units, false)
-  }, [route, plan, units])
+    if (map.current && ready.current) draw(map.current, routes, choice, plan, units)
+  }, [routes, choice, plan, units])
 
   useEffect(() => {
-    if (map.current && ready.current) fit(map.current, route)
-  }, [route])
+    if (map.current && ready.current) fit(map.current, routes)
+  }, [routes])
 
-  return <div ref={el} className="tv-map" role="img" aria-label="Map of the route, coloured by the weather along the way" />
+  return <div ref={el} className="tv-map" role="img" aria-label={routes.length > 1 ? "Map of the route, coloured by the weather along the way. Other routes are shown in grey; tap one to switch." : "Map of the route, coloured by the weather along the way"} />
 }
 
-function fit(m: MapLibreMap, route: DriveRoute) {
+function fit(m: MapLibreMap, routes: DriveRoute[]) {
   const b = new maplibregl.LngLatBounds()
-  for (const [lat, lon] of route.coords) b.extend([lon, lat])
+  for (const r of routes) for (const [lat, lon] of r.coords) b.extend([lon, lat])
   m.fitBounds(b, { padding: 36, duration: 0, maxZoom: 11 })
 }
 
-function draw(m: MapLibreMap, route: DriveRoute, plan: TripPlan | null, units: 'metric' | 'imperial', first: boolean) {
+function draw(m: MapLibreMap, routes: DriveRoute[], choice: number, plan: TripPlan | null, units: 'metric' | 'imperial') {
+  const route = routes[choice]
+  const alts: GeoJSON.Feature[] = routes
+    .map((r, i) => ({ r, i }))
+    .filter(({ i }) => i !== choice)
+    .map(({ r, i }) => ({ type: 'Feature', properties: { i }, geometry: { type: 'LineString', coordinates: r.coords.map(([lat, lon]) => [lon, lat]) } }))
+  ;(m.getSource('alts') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: alts })
   const cum = cumulative(route)
   const legs = plan?.legs ?? []
   // colour each stretch by the nearest sample's weather
@@ -132,5 +173,4 @@ function draw(m: MapLibreMap, route: DriveRoute, plan: TripPlan | null, units: '
     }
   })
   ;(m.getSource('towns') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: towns })
-  if (first) fit(m, route)
 }
