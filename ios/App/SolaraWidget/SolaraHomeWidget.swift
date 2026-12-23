@@ -163,9 +163,19 @@ struct SolaraHomeWidget: Widget {
 // MARK: - Sky (matches the app's living-sky scenes)
 
 enum SkyScene {
-    case clear, partly, cloudy, fog, rain, heavyrain, storm, snow, heavysnow, night, partlynight
+    case clear, partly, cloudy, fog, rain, heavyrain, storm, severe, snow, heavysnow, blizzard, night, partlynight
 
-    static func of(code: Int, day: Bool) -> SkyScene {
+    /// Same rules as the app: a severe storm warning wins; snow with wind of 40 km/h+ (or gusts 60+) is a blizzard
+    static func of(code: Int, day: Bool, windKmh: Double? = nil, gustKmh: Double? = nil, severeWarning: Bool = false) -> SkyScene {
+        if severeWarning { return .severe }
+        let base = baseOf(code: code, day: day)
+        if base == .snow || base == .heavysnow {
+            if (windKmh ?? 0) >= 40 || (gustKmh ?? 0) >= 60 { return .blizzard }
+        }
+        return base
+    }
+
+    private static func baseOf(code: Int, day: Bool) -> SkyScene {
         switch code {
         case 0, 1: return day ? .clear : .night
         case 2: return day ? .partly : .partlynight
@@ -175,7 +185,8 @@ enum SkyScene {
         case 65, 67, 81, 82: return .heavyrain
         case 71, 73, 77, 85: return .snow
         case 75, 86: return .heavysnow
-        case 95, 96, 99: return .storm
+        case 95, 96: return .storm
+        case 99: return .severe
         default: return day ? .cloudy : .partlynight
         }
     }
@@ -190,6 +201,8 @@ enum SkyScene {
         case .rain: return [Color(hex: 0x1D2A3C), Color(hex: 0x2F415A), Color(hex: 0x405474)]
         case .heavyrain: return [Color(hex: 0x121A27), Color(hex: 0x212E44), Color(hex: 0x2F3F59)]
         case .storm: return [Color(hex: 0x11131D), Color(hex: 0x22273C), Color(hex: 0x323855)]
+        case .severe: return [Color(hex: 0x07100D), Color(hex: 0x17241F), Color(hex: 0x34463A)]
+        case .blizzard: return [Color(hex: 0x566579), Color(hex: 0x7B8AA0), Color(hex: 0xAEBACA)]
         case .snow: return [Color(hex: 0x30415A), Color(hex: 0x475B79), Color(hex: 0x5C7090)]
         case .heavysnow: return [Color(hex: 0x36465C), Color(hex: 0x506384), Color(hex: 0x687B99)]
         case .night: return [Color(hex: 0x070B1F), Color(hex: 0x101A44), Color(hex: 0x1B295E)]
@@ -205,7 +218,7 @@ enum SkyScene {
         switch self {
         case .clear, .night, .fog: return 0
         case .partlynight: return 2
-        case .partly: return 3
+        case .partly: return 5
         case .snow: return 4
         default: return 5
         }
@@ -213,18 +226,22 @@ enum SkyScene {
     /// A low grey ceiling across the top of the sky
     var overcast: Bool {
         switch self {
-        case .cloudy, .rain, .heavyrain, .storm, .snow, .heavysnow: return true
+        case .cloudy, .rain, .heavyrain, .storm, .severe, .snow, .heavysnow, .blizzard: return true
         default: return false
         }
     }
-    var darkClouds: Bool { self == .rain || self == .heavyrain || self == .storm }
+    /// A solid bank of clouds across the top, so overcast reads as fully covered
+    var deck: Bool { overcast }
+    var darkClouds: Bool { self == .rain || self == .heavyrain || self == .storm || self == .severe }
     var cloudTone: Color {
         switch self {
-        case .partly: return Color(hex: 0xFFFFFF, alpha: 0.62)
+        case .partly: return Color(hex: 0xFFFFFF, alpha: 0.7)
         case .partlynight: return Color(hex: 0x9AA4C8, alpha: 0.32)
-        case .cloudy: return Color(hex: 0xD5DCE8, alpha: 0.5)
-        case .snow, .heavysnow: return Color(hex: 0xE4EAF3, alpha: 0.45)
-        case .rain, .heavyrain, .storm: return Color(hex: 0x1A2433, alpha: 0.62)
+        case .cloudy: return Color(hex: 0xC9D1DD, alpha: 0.78)
+        case .snow, .heavysnow: return Color(hex: 0xD9E0EA, alpha: 0.7)
+        case .blizzard: return Color(hex: 0xD3DAE5, alpha: 0.82)
+        case .rain, .heavyrain, .storm: return Color(hex: 0x3A4458, alpha: 0.82)
+        case .severe: return Color(hex: 0x26302D, alpha: 0.9)
         default: return Color(hex: 0xFFFFFF, alpha: 0.4)
         }
     }
@@ -233,6 +250,7 @@ enum SkyScene {
         case .rain: return 42
         case .heavyrain: return 85
         case .storm: return 65
+        case .severe: return 110
         default: return 0
         }
     }
@@ -297,6 +315,7 @@ private struct SkyRandom {
 struct SkyDecor: View {
     var scene: SkyScene
     var family: WidgetFamily = .systemSmall
+    var night: Bool = false
 
     /// Where the sun or moon sits: middle-right on small, top-centre on wider tiles (clear of text)
     private func orb(_ w: CGFloat, _ h: CGFloat) -> CGPoint {
@@ -382,6 +401,19 @@ struct SkyDecor: View {
                 )
             }
 
+            if scene.deck {
+                var bank = ctx
+                bank.addFilter(.blur(radius: 3))
+                let bw: CGFloat = max(w * 0.42, 120)
+                for row in 0 ..< 2 {
+                    for i in 0 ..< 5 {
+                        let cx: CGFloat = (CGFloat(i) - 0.2 + CGFloat(row) * 0.5) / 4.0 * w
+                        let cy: CGFloat = row == 0 ? h * 0.06 : h * 0.2
+                        bank.fill(cloudPuff(cx, cy, bw * (0.85 + rng.next() * 0.3)), with: .color(scene.cloudTone))
+                    }
+                }
+            }
+
             if scene.clouds > 0 {
                 var layer = ctx
                 layer.addFilter(.blur(radius: 4))
@@ -408,12 +440,12 @@ struct SkyDecor: View {
                     let a: Double = 0.3 + rng.unit() * 0.3
                     var p = Path()
                     p.move(to: CGPoint(x: x, y: y))
-                    p.addLine(to: CGPoint(x: x - len * 0.28, y: y + len))
+                    p.addLine(to: CGPoint(x: x - len * (scene == .severe ? 0.55 : 0.28), y: y + len))
                     ctx.stroke(p, with: .color(Color(hex: 0xBFD9FF, alpha: a)), lineWidth: 1.3)
                 }
             }
 
-            if scene == .storm {
+            if scene == .storm || scene == .severe {
                 let bx: CGFloat = w * 0.68
                 let by: CGFloat = h * 0.22
                 var bolt = Path()
@@ -438,6 +470,51 @@ struct SkyDecor: View {
                         with: .color(Color.white.opacity(a))
                     )
                 }
+            }
+
+            if scene == .severe {
+                // A second strike, and a red warning glow around the edges
+                let bx: CGFloat = w * 0.26
+                let by: CGFloat = h * 0.16
+                var bolt = Path()
+                bolt.move(to: CGPoint(x: bx, y: by))
+                bolt.addLine(to: CGPoint(x: bx + 9, y: by + 20))
+                bolt.addLine(to: CGPoint(x: bx + 1, y: by + 20))
+                bolt.addLine(to: CGPoint(x: bx + 11, y: by + 42))
+                var glow = ctx
+                glow.addFilter(.blur(radius: 5))
+                glow.stroke(bolt, with: .color(Color(hex: 0xFFF3B0, alpha: 0.6)), lineWidth: 4)
+                ctx.stroke(bolt, with: .color(Color(hex: 0xFFFBE0, alpha: 0.9)), lineWidth: 1.5)
+                var edge = ctx
+                edge.addFilter(.blur(radius: 14))
+                edge.stroke(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(Color(hex: 0xDC2828, alpha: 0.75)), lineWidth: 26)
+            }
+
+            if scene == .blizzard {
+                // Snow driven sideways, streaks of blowing snow and a whiteout near the ground
+                for _ in 0 ..< 120 {
+                    let x: CGFloat = rng.next() * (w + 40) - 20
+                    let y: CGFloat = rng.next() * h
+                    let len: CGFloat = 4 + rng.next() * 7
+                    let a: Double = 0.55 + rng.unit() * 0.4
+                    var p = Path()
+                    p.move(to: CGPoint(x: x, y: y))
+                    p.addLine(to: CGPoint(x: x + len, y: y + len * 0.35))
+                    ctx.stroke(p, with: .color(Color.white.opacity(a)), lineWidth: 1.8)
+                }
+                var gust = ctx
+                gust.addFilter(.blur(radius: 9))
+                for i in 0 ..< 3 {
+                    let y: CGFloat = h * (0.3 + CGFloat(i) * 0.18)
+                    gust.fill(Path(roundedRect: CGRect(x: -20 + CGFloat(i) * 30, y: y, width: w * 0.8, height: 16), cornerRadius: 8), with: .color(.white.opacity(0.3)))
+                }
+                ctx.fill(
+                    Path(CGRect(x: 0, y: h * 0.5, width: w, height: h * 0.5)),
+                    with: .linearGradient(
+                        Gradient(colors: [.clear, Color(hex: 0xEEF2F8, alpha: 0.45)]),
+                        startPoint: CGPoint(x: 0, y: h * 0.5), endPoint: CGPoint(x: 0, y: h)
+                    )
+                )
             }
 
             if scene == .fog {
@@ -477,7 +554,7 @@ private struct SolaraWidgetBackground: ViewModifier {
 
     private var scene: SkyScene {
         guard let s = snapshot else { return .night }
-        return SkyScene.of(code: s.code, day: s.daytime)
+        return SkyScene.of(code: s.code, day: s.daytime, windKmh: s.windKmh, gustKmh: s.windGustKmh, severeWarning: (s.severe ?? 0) == 1)
     }
 
     /// Cloudy, rainy and snowy skies get darker after sunset instead of staying daytime grey
@@ -489,13 +566,18 @@ private struct SolaraWidgetBackground: ViewModifier {
     private var sky: some View {
         ZStack {
             LinearGradient(colors: scene.colors, startPoint: .top, endPoint: .bottom)
+            SkyDecor(scene: scene, family: family, night: nightDim)
+            // After dark the clouds dim too, not just the sky behind them
             if nightDim {
                 LinearGradient(
-                    colors: [Color(hex: 0x03060F, alpha: 0.62), Color(hex: 0x070C1F, alpha: 0.45)],
+                    colors: [Color(hex: 0x03060F, alpha: 0.6), Color(hex: 0x070C1F, alpha: 0.4)],
                     startPoint: .top, endPoint: .bottom
                 )
             }
-            SkyDecor(scene: scene, family: family)
+            // Cloudy night: the moon glows faintly through the overcast
+            if nightDim && scene == .cloudy {
+                MoonVeil(family: family)
+            }
         }
     }
 
@@ -656,17 +738,72 @@ private struct HiLo: View {
     }
 }
 
+/// A soft, blurry moon showing through the clouds on cloudy nights
+private struct MoonVeil: View {
+    var family: WidgetFamily
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let c = family == .systemSmall ? CGPoint(x: w - 36, y: h * 0.44) : CGPoint(x: w * 0.56, y: 36)
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [Color(hex: 0xEBEEE1, alpha: 0.3), Color(hex: 0xD2DCF0, alpha: 0.1), .clear], center: .center, startRadius: 0, endRadius: 46))
+                    .frame(width: 92, height: 92)
+                Circle()
+                    .fill(Color(hex: 0xF4EFD8, alpha: 0.38))
+                    .frame(width: 26, height: 26)
+                    .blur(radius: 2.5)
+            }
+            .position(c)
+        }
+    }
+}
+
+/// The big temperature: extruded like the app, coloured icy blue → white → gold → orange by °C
+private func tempTint(_ c: Double) -> (r: Double, g: Double, b: Double) {
+    let stops: [(Double, Double, Double, Double)] = [
+        (-30, 120, 190, 255), (-10, 176, 222, 255), (0, 232, 246, 255),
+        (12, 255, 226, 140), (22, 255, 176, 70), (35, 255, 104, 64),
+    ]
+    var i = 0
+    while i < stops.count - 2 && c > stops[i + 1].0 { i += 1 }
+    let a = stops[i]
+    let b = stops[i + 1]
+    let k = max(0, min(1, (c - a.0) / (b.0 - a.0)))
+    return (a.1 + (b.1 - a.1) * k, a.2 + (b.2 - a.2) * k, a.3 + (b.3 - a.3) * k)
+}
+
 private struct BigTemp: View {
     var text: String
     var size: CGFloat
+    var celsius: Double = 0
+    var coloured: Bool = true
+
+    private var face: Color {
+        guard coloured else { return .white }
+        let t = tempTint(celsius)
+        return Color(.sRGB, red: t.r / 255, green: t.g / 255, blue: t.b / 255, opacity: 1)
+    }
+
+    private var side: Color {
+        guard coloured else { return Color(hex: 0x8092B3) }
+        let t = tempTint(celsius)
+        let f = 0.55
+        return Color(.sRGB, red: (t.r * f + 30 * (1 - f)) / 255, green: (t.g * f + 40 * (1 - f)) / 255, blue: (t.b * f + 70 * (1 - f)) / 255, opacity: 1)
+    }
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .light, design: .rounded))
-            .soft()
+            .font(.system(size: size, weight: .semibold, design: .rounded))
+            .foregroundColor(face)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .shadow(color: .black.opacity(0.15), radius: 4, x: 0, y: 2)
+            .shadow(color: side, radius: 0, x: 0, y: 1)
+            .shadow(color: side, radius: 0, x: 0, y: 1)
+            .shadow(color: side, radius: 0, x: 0, y: 1)
+            .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 4)
     }
 }
 
@@ -676,7 +813,7 @@ private struct SmallWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PlaceRow(name: snap.placeName)
-            BigTemp(text: snap.tempLabel, size: 46)
+            BigTemp(text: snap.tempLabel, size: 46, celsius: snap.tempC, coloured: snap.tempColour ?? true)
                 .padding(.top, -2)
             Spacer(minLength: 0)
             WeatherGlyph(code: snap.code, day: snap.daytime, size: 17)
@@ -783,7 +920,7 @@ private struct MediumWidget: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     PlaceRow(name: snap.placeName, font: 14)
-                    BigTemp(text: snap.tempLabel, size: 42)
+                    BigTemp(text: snap.tempLabel, size: 42, celsius: snap.tempC, coloured: snap.tempColour ?? true)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
@@ -971,7 +1108,7 @@ private struct LargeWidget: View {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     PlaceRow(name: snap.placeName, font: 16)
-                    BigTemp(text: snap.tempLabel, size: 50)
+                    BigTemp(text: snap.tempLabel, size: 50, celsius: snap.tempC, coloured: snap.tempColour ?? true)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {

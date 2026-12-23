@@ -103,6 +103,10 @@ struct WidgetSnapshot: Codable, Equatable {
     var hours: [WidgetHour]?
     /// Today + next days (older snapshots: nil)
     var days: [WidgetDay]?
+    /// 1 = a severe storm / tornado / hurricane warning is active (older snapshots: nil)
+    var severe: Int?
+    /// Colour the big temperature hot-to-cold (older snapshots: nil = yes)
+    var tempColour: Bool?
 
     /// Hours that haven't passed yet (first one is "now")
     func upcomingHours(_ count: Int, at date: Date = Date()) -> [WidgetHour] {
