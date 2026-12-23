@@ -331,7 +331,11 @@ export interface RecentTrip {
 export function loadRecent(): RecentTrip[] {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
-    return Array.isArray(v) ? v.slice(0, 5) : []
+    if (!Array.isArray(v)) return []
+    // trips saved before "Your location" existed carry raw coordinates as the name
+    const fix = (p: Place | null | undefined) =>
+      p && /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(p.name.trim()) ? { ...p, name: 'Your location', label: 'Your location' } : p
+    return v.slice(0, 5).map((t: RecentTrip) => ({ ...t, from: fix(t.from)!, stop: fix(t.stop) ?? null, to: fix(t.to)! }))
   } catch {
     return []
   }

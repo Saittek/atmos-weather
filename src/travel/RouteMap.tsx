@@ -45,7 +45,7 @@ export function RouteMap({
         type: 'line',
         source: 'alts',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': 'rgba(190,200,220,0.55)', 'line-width': 5 },
+        paint: { 'line-color': 'rgba(170,180,200,0.45)', 'line-width': 3.5, 'line-dasharray': [1.6, 1.4] },
       })
       // wide invisible line so the other routes are easy to tap
       m.addLayer({
@@ -67,14 +67,14 @@ export function RouteMap({
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': 'rgba(8,16,38,0.85)', 'line-width': 9 },
+        paint: { 'line-color': 'rgba(8,16,38,0.9)', 'line-width': 11 },
       })
       m.addLayer({
         id: 'route-line',
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ['get', 'c'], 'line-width': 5 },
+        paint: { 'line-color': ['get', 'c'], 'line-width': 6.5 },
       })
       m.addLayer({
         id: 'towns',
