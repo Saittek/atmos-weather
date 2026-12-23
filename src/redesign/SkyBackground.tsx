@@ -450,6 +450,12 @@ export function SkyBackground({
           <i />
         </div>
       ))}
+      {/* Cloudy night: the moon glows faintly through the overcast */}
+      {phase === 'night' && spec.overcast && !spec.rain && !spec.snow && (
+        <div className="sx-moonveil">
+          <i />
+        </div>
+      )}
       {fogs.map((s, i) => (
         <div key={i} className="sx-fog" style={s} />
       ))}

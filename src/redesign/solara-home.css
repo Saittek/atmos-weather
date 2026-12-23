@@ -55,6 +55,11 @@
 .sx-cloud i:nth-child(3) { left: 58%; bottom: 12%; width: 34%; }
 /* Overcast: a solid low ceiling across the top of the sky */
 .sx-cloud.is-still { animation: none; }
+/* Cloudy night: a soft moon disc and its glow showing through the clouds */
+.sx-moonveil { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 84px); right: -3px; width: 144px; height: 144px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(235, 238, 225, 0.32) 0%, rgba(210, 220, 240, 0.14) 38%, rgba(200, 210, 235, 0) 70%); animation: sx-veil 9s ease-in-out infinite alternate; }
+.sx-moonveil i { position: absolute; inset: 36px; border-radius: 50%; background: radial-gradient(circle at 42% 40%, #f4efd8 0%, #ddd6bd 70%); opacity: 0.38; filter: blur(3px); }
+@keyframes sx-veil { from { opacity: 0.65; } to { opacity: 1; } }
 /* Night: darken the sky, clouds and overcast for rainy, snowy, foggy and cloudy nights */
 .sx-nightdim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 7, 20, 0.78) 0%, rgba(6, 10, 28, 0.62) 60%, rgba(8, 12, 32, 0.5) 100%); pointer-events: none; }
 .sx-sky.is-night .sx-cloud { filter: blur(2.5px) brightness(0.42) saturate(0.8); }
