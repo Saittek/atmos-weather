@@ -17,7 +17,7 @@ import {
   type Units,
 } from '../utils/format'
 import { SkyBackground } from './SkyBackground'
-import { sceneFor, shortLabel, type SceneKey } from './scene'
+import { sceneFor, withWind, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
@@ -479,7 +479,7 @@ export function HomePage() {
     return {
       code,
       isDay,
-      scene: sceneFor(code, isDay),
+      scene: withWind(sceneFor(code, isDay), c.wind_speed_10m, c.wind_gusts_10m),
       label: getWeatherInfo(code, isDay).label,
       temp: c.temperature_2m,
       feels: c.apparent_temperature,

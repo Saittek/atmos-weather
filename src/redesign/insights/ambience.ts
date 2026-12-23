@@ -112,6 +112,11 @@ function build(ac: AudioContext, scene: SceneKey): Layer[] {
         noiseLayer(ac, 'white', [filter(ac, 'highpass', 700), filter(ac, 'lowpass', 6500)], 0.18, 0.3),
         noiseLayer(ac, 'brown', [filter(ac, 'lowpass', 350)], 0.14, 0.5),
       ]
+    case 'blizzard':
+      return [
+        noiseLayer(ac, 'white', [filter(ac, 'bandpass', 500), filter(ac, 'lowpass', 2500)], 0.14, 0.35),
+        noiseLayer(ac, 'brown', [filter(ac, 'lowpass', 700), filter(ac, 'highpass', 90)], 0.18, 0.5),
+      ]
     case 'snow':
     case 'heavysnow':
       return [noiseLayer(ac, 'brown', [filter(ac, 'lowpass', 700), filter(ac, 'highpass', 90)], scene === 'heavysnow' ? 0.16 : 0.09, 0.6)]
