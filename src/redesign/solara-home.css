@@ -55,6 +55,12 @@
 .sx-cloud i:nth-child(3) { left: 58%; bottom: 12%; width: 34%; }
 /* Overcast: a solid low ceiling across the top of the sky */
 .sx-cloud.is-still { animation: none; }
+/* Night: darken the sky, clouds and overcast for rainy, snowy, foggy and cloudy nights */
+.sx-nightdim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 7, 20, 0.78) 0%, rgba(6, 10, 28, 0.62) 60%, rgba(8, 12, 32, 0.5) 100%); pointer-events: none; }
+.sx-sky.is-night .sx-cloud { filter: blur(2.5px) brightness(0.42) saturate(0.8); }
+.sx-sky.is-night .sx-ceiling, .sx-sky.is-night .sx-haze { opacity: 0.4; }
+.sx-sky.is-night .sx-fog { filter: blur(32px) brightness(0.45); }
+.sx-sky.is-night .sx-gust { filter: blur(10px) brightness(0.55); }
 .sx-ceiling { position: absolute; inset: 0 0 auto 0; height: 65%; pointer-events: none; }
 .sx-ceiling.is-grey { background: linear-gradient(180deg, rgba(160, 171, 188, 0.92) 0%, rgba(150, 162, 180, 0.6) 55%, rgba(150, 162, 180, 0) 100%); }
 .sx-ceiling.is-severe { background: linear-gradient(180deg, rgba(14, 22, 20, 0.92) 0%, rgba(20, 30, 27, 0.6) 55%, rgba(20, 30, 27, 0) 100%); }
@@ -310,10 +316,26 @@ p.sx-label { margin: 16px 4px 6px; }
   .sx-desk { display: block; }
   .sx-days-full { display: flex; flex-direction: column; padding: 6px 10px 10px; }
   .sx-days-full .sx-days-head { min-height: 44px; }
-  .sx-daygrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
-  .sx-days-full .sx-day { min-height: 62px; }
-  .sx-days-full .sx-day:nth-child(2) { border-top: 0; }
-  .sx-days-full .sx-day:first-child { border-top: 0; }
+  /* Full forecast: one vertical list, a detailed line per day */
+  .sx-dw { list-style: none; margin: 0; padding: 0; }
+  .sx-dw li + li { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+  .sx-dw-row {
+    display: grid; width: 100%; text-align: left; align-items: center; gap: 14px; min-height: 66px; padding: 8px 12px; border-radius: 12px;
+    background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+    grid-template-columns: 92px minmax(170px, 1.3fr) minmax(200px, 1.5fr) minmax(110px, 0.8fr) minmax(130px, 0.9fr) 84px 132px;
+  }
+  .sx-dw-row:hover { background: rgba(255, 255, 255, 0.06); }
+  .sx-dw-row:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .sx-dw-row small { display: block; font-size: 13px; color: var(--sx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sx-dw-when b { font-size: 16px; font-weight: 600; }
+  .sx-dw-cond { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 500; min-width: 0; }
+  .sx-dw-cond svg { flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
+  .sx-dw-range { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 300; }
+  .sx-dw-lo { color: var(--sx-muted); min-width: 2.6ch; text-align: right; }
+  .sx-dw-hi { font-weight: 500; min-width: 2.6ch; }
+  .sx-dw-bar { position: relative; flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+  .sx-dw-bar i { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #8FCBFF, #FFD27A 60%, #FF9A5A); }
+  .sx-dw-cell b { font-size: 15px; font-weight: 600; }
   .sx-place { font-size: 28px; }
   .sx-hero { margin-top: 24px; }
   .sx-temp { font-size: 150px; }
@@ -421,6 +443,8 @@ p.sx-label { margin: 16px 4px 6px; }
 
 @media (min-width: 1024px) and (max-width: 1280px) {
   .dk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sx-dw-row { grid-template-columns: 84px minmax(150px, 1.3fr) minmax(170px, 1.4fr) minmax(100px, 0.8fr) minmax(120px, 0.9fr) 84px; }
+  .sx-dw-sun { display: none; }
   .dk-hours { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .dk-hour:nth-child(6) { display: none; }
 }
