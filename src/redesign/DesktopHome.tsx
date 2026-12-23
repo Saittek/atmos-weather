@@ -14,6 +14,8 @@ import { moonPhase } from '../utils/moon'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { Icon } from './icons'
 import { shortLabel } from './scene'
+import { BigTemp } from './BigTemp'
+import { useExtras } from './insights/extras'
 
 /* Desktop-only "Today" layout: current card + hourly cards on top, illustrated conditions row below. */
 
@@ -320,16 +322,17 @@ export function DesktopHome({
 }) {
   const c = w.current
   const hours = buildHours(w, 13)
+  const [{ tempColour }] = useExtras()
 
   return (
     <div className="dk">
       <section className="dk-now sx-glass" aria-label="Current conditions">
         <div className="dk-now-main">
           <FilledIcon code={code} night={!isDay} size={84} />
-          <span className="dk-now-temp">
+          <BigTemp className="dk-now-temp" celsius={c.temperature_2m} coloured={tempColour} depth={6}>
             {t(c.temperature_2m, units)}
             <sup>°{units === 'metric' ? 'C' : 'F'}</sup>
-          </span>
+          </BigTemp>
           <div className="dk-now-side">
             <strong>{label}</strong>
             <span>Feels like {t(c.apparent_temperature, units)}°</span>

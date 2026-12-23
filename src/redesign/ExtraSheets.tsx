@@ -206,6 +206,12 @@ export function ExtrasBody({
 
       <p className="sx-label">Feel</p>
       <Toggle
+        label="Colour the temperature"
+        help="The big number turns icy blue when it's cold and gold to orange when it's warm, with frost below zero. Off: white"
+        on={x.tempColour}
+        onChange={(v) => set({ tempColour: v })}
+      />
+      <Toggle
         label="Sky effects"
         help="Frost and raindrops on the screen, heat shimmer, the horizon, northern lights, and small holiday touches like fireworks on New Year's"
         on={x.skyEffects}

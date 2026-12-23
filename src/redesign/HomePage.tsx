@@ -17,6 +17,7 @@ import {
   type Units,
 } from '../utils/format'
 import { SkyBackground } from './SkyBackground'
+import { BigTemp } from './BigTemp'
 import { sceneFor, withWind, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
@@ -756,7 +757,9 @@ export function HomePage() {
             )}
 
             <section className="sx-hero sx-mob" aria-label="Current conditions">
-              <div className="sx-temp">{t(scrubHour ? scrubHour.temp : view.temp, units)}°</div>
+              <BigTemp className="sx-temp" celsius={scrubHour ? scrubHour.temp : view.temp} coloured={fx.tempColour}>
+                {t(scrubHour ? scrubHour.temp : view.temp, units)}°
+              </BigTemp>
               <div className="sx-cond">
                 {scrubHour ? `${getWeatherInfo(scrubHour.code, scrubHour.isDay).label} at ${scrubHour.label}` : view.label}
               </div>
