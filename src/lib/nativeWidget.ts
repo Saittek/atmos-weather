@@ -3,7 +3,9 @@
  * Uses @solara/widget Capacitor plugin → App Group shared store.
  */
 import { SolaraWidget } from '@solara/widget'
-import type { LocationResult, WeatherData } from '../api/types'
+import type { LocationResult, WeatherAlert, WeatherData } from '../api/types'
+import { readExtras } from '../redesign/insights/extras'
+import { isSevereWarning } from '../redesign/scene'
 import type { Units } from '../utils/format'
 import { getWeatherInfo } from '../utils/weatherCodes'
 import { todayDailyIndex, nextPrecipLabel } from '../utils/weatherStory'
@@ -46,6 +48,10 @@ export interface WidgetSnapshotPayload {
   hours?: WidgetHour[]
   /** Today plus the next few days */
   days?: WidgetDay[]
+  /** 1 when a severe storm / tornado / hurricane warning is active (severe storm sky) */
+  severe?: number
+  /** Colour the big temperature hot-to-cold (the app's "Colour the temperature" setting) */
+  tempColour?: boolean
 }
 
 export interface WidgetHour {
@@ -289,6 +295,7 @@ export function buildWidgetSnapshot(
     isDay: weather.current?.is_day === 0 ? 0 : 1,
     hours: buildWidgetHours(weather),
     days: buildWidgetDays(weather, ti),
+    tempColour: readExtras().tempColour,
   }
 }
 
@@ -305,6 +312,8 @@ export async function publishNativeWidgetSnapshot(opts: {
   weather: WeatherData
   units: Units
   homeLocation?: LocationResult | null
+  /** Active alerts, when loaded: a severe storm warning switches the widget to the severe sky */
+  alerts?: WeatherAlert[]
 }): Promise<void> {
   if (!isNativeIosWidgetSupported()) return
   if (!opts.weather?.current || !opts.location) return
@@ -331,6 +340,7 @@ export async function publishNativeWidgetSnapshot(opts: {
     }
 
     const snapshot = buildWidgetSnapshot(place, opts.weather, opts.units)
+    if (opts.alerts?.some(isSevereWarning)) snapshot.severe = 1
     if (!Number.isFinite(snapshot.lat) || !Number.isFinite(snapshot.lon)) return
 
     const result = await SolaraWidget.setSnapshot({ json: JSON.stringify(snapshot) })

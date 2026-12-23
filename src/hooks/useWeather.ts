@@ -22,6 +22,7 @@ import type {
 import type { Units } from '../utils/format'
 import { getCurrentPosition } from '../lib/native'
 import { publishNativeWidgetSnapshot } from '../lib/nativeWidget'
+import { isSevereWarning } from '../redesign/scene'
 import { loadOfflineBundle, offlineAgeLabel, saveOfflineBundle } from '../utils/offlineCache'
 import { filterActiveAlerts } from '../utils/activeAlerts'
 import { applyTheme } from '../lib/theme'
@@ -354,6 +355,16 @@ export function useWeather() {
               alerts: activeAlerts,
               savedAt: Date.now(),
             })
+            // Re-send the widget with alerts so a severe storm warning shows the severe sky there too
+            if (activeAlerts.some(isSevereWarning)) {
+              void publishNativeWidgetSnapshot({
+                location: loc,
+                weather: w,
+                units: prefsRef.current.units,
+                homeLocation: prefsRef.current.homeLocation,
+                alerts: activeAlerts,
+              })
+            }
             const severe = activeAlerts.some((x) =>
               ['Extreme', 'Severe', 'Moderate'].includes(x.severity),
             )
