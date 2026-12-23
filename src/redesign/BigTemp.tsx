@@ -56,7 +56,7 @@ export function BigTemp({
     <div className={`${className} sx-temp3d`} style={bigTempStyle(celsius, coloured, depth)}>
       {children}
       {frost && (
-        <span className="sx-frost" aria-hidden="true">
+        <span className="sx-temp-frost" aria-hidden="true">
           {children}
         </span>
       )}

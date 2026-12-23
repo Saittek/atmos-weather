@@ -409,6 +409,8 @@ export function SkyBackground({
           background: tint ? `linear-gradient(0deg, ${tint[0]} 0%, ${tint[0].replace(/[\d.]+\)$/, '0.18)')} 45%, ${tint[1]} 100%)` : 'none',
         }}
       />
+      {/* After dark, skies without a moon (cloudy, fog, rain, snow, storms) go properly dark */}
+      {phase === 'night' && !spec.moon && <div className="sx-nightdim" />}
       {spec.sun && (
         <>
           <div className="sx-sun-glow" />
@@ -448,6 +450,12 @@ export function SkyBackground({
           <i />
         </div>
       ))}
+      {/* Cloudy night: the moon glows faintly through the overcast */}
+      {phase === 'night' && spec.overcast && !spec.rain && !spec.snow && (
+        <div className="sx-moonveil">
+          <i />
+        </div>
+      )}
       {fogs.map((s, i) => (
         <div key={i} className="sx-fog" style={s} />
       ))}

@@ -18,6 +18,7 @@ import {
 } from '../utils/format'
 import { SkyBackground } from './SkyBackground'
 import { BigTemp } from './BigTemp'
+import { DayListWide } from './DayListWide'
 import { sceneFor, withWind, isSevereWarning, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
@@ -890,9 +891,7 @@ export function HomePage() {
               <div className="sx-days-head">
                 <span className="sx-label">{view.days.length}-day forecast</span>
               </div>
-              <div className="sx-daygrid">
-                <DayList rows={view.days} units={units} onPick={(r) => pickDay(r, view.days.indexOf(r))} />
-              </div>
+              {weather && <DayListWide w={weather} rows={view.days} units={units} onPick={(r, i) => pickDay(r, i)} />}
             </section>
           </>
         )}
