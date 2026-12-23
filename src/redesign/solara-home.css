@@ -60,6 +60,9 @@
 .sx-ceiling.is-dark { background: linear-gradient(180deg, rgba(40, 47, 66, 0.85) 0%, rgba(40, 47, 66, 0.45) 55%, rgba(40, 47, 66, 0) 100%); }
 .sx-fog { position: absolute; left: 0; width: max(800px, 180vw); border-radius: 50%; filter: blur(32px); background: #e2e7ef; animation: sx-fog ease-in-out infinite alternate; }
 .sx-rain { position: absolute; inset: -60px; transform: rotate(9deg); }
+.sx-rain.is-severe { transform: rotate(20deg); }
+/* Severe storm warning: a slow red pulse around the edges of the sky */
+.sx-warnglow { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(220, 40, 40, 0.45); animation: sx-warn 2.4s ease-in-out infinite; }
 .sx-drop {
   position: absolute; top: -40px; width: 1.5px; border-radius: 2px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(214, 230, 255, 0.9));
@@ -84,6 +87,7 @@
   50% { transform: translate(16px, 50vh); }
   100% { transform: translate(-8px, calc(100vh + 40px)); }
 }
+@keyframes sx-warn { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes sx-blizzard { from { transform: translate(-40vw, -20px); } to { transform: translate(70vw, calc(100vh + 40px)); } }
 @keyframes sx-gust { from { transform: translateX(-80vw); } to { transform: translateX(110vw); } }
 @keyframes sx-drift { from { transform: translateX(-540px); } to { transform: translateX(calc(100vw + 40px)); } }

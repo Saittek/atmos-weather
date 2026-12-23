@@ -11,6 +11,7 @@ export type SceneKey =
   | 'rain'
   | 'heavyrain'
   | 'storm'
+  | 'severe'
   | 'snow'
   | 'heavysnow'
   | 'blizzard'
@@ -32,10 +33,12 @@ export interface SceneSpec {
   cloudBank?: boolean
   /** A low grey ceiling across the top of the sky (overcast) */
   overcast?: boolean
-  rain?: 'light' | 'heavy' | 'storm'
+  rain?: 'light' | 'heavy' | 'storm' | 'severe'
   snow?: 'light' | 'heavy' | 'blizzard'
   fog?: boolean
   lightning?: boolean
+  /** Severe storm warning: near-constant lightning and a pulsing red glow at the edges */
+  severe?: boolean
   /** Extra whitening near the bottom (fog, whiteout, downpour mist) */
   haze?: number
 }
@@ -48,6 +51,7 @@ export const SCENES: Record<SceneKey, SceneSpec> = {
   rain: { bg: 'linear-gradient(180deg,#1D2A3C 0%,#2F415A 60%,#405474 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'light' },
   heavyrain: { bg: 'linear-gradient(180deg,#121A27 0%,#212E44 60%,#2F3F59 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'heavy', haze: 0.14 },
   storm: { bg: 'linear-gradient(180deg,#11131D 0%,#22273C 60%,#323855 100%)', clouds: 9, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'storm', lightning: true },
+  severe: { bg: 'linear-gradient(180deg,#07100D 0%,#17241F 45%,#34463A 100%)', clouds: 10, darkClouds: true, cloudTone: 'dark', overcast: true, rain: 'severe', lightning: true, severe: true, haze: 0.12 },
   snow: { bg: 'linear-gradient(180deg,#30415A 0%,#475B79 60%,#5C7090 100%)', clouds: 8, cloudTone: 'grey', overcast: true, snow: 'light' },
   heavysnow: { bg: 'linear-gradient(180deg,#36465C 0%,#506384 60%,#687B99 100%)', clouds: 8, cloudTone: 'grey', overcast: true, snow: 'heavy', haze: 0.3 },
   blizzard: { bg: 'linear-gradient(180deg,#566579 0%,#7B8AA0 55%,#AEBACA 100%)', clouds: 8, cloudTone: 'grey', overcast: true, snow: 'blizzard', haze: 0.55 },
@@ -94,8 +98,9 @@ export function sceneFor(code: number, isDay: boolean): SceneKey {
       return 'heavysnow'
     case 95:
     case 96:
-    case 99:
       return 'storm'
+    case 99:
+      return 'severe'
     default:
       return isDay ? 'cloudy' : 'partlynight'
   }
@@ -110,6 +115,13 @@ export function withWind(scene: SceneKey, windKmh?: number | null, gustKmh?: num
   return (windKmh ?? 0) >= 40 || (gustKmh ?? 0) >= 60 ? 'blizzard' : scene
 }
 
+/** An active warning for dangerous storms (not a watch) switches the sky to the severe storm. */
+export function isSevereWarning(a: { event?: string; severity?: string }): boolean {
+  const ev = a.event ?? ''
+  if (/watch|statement|advisory/i.test(ev)) return false
+  return /tornado|severe thunderstorm|derecho|hurricane|extreme wind/i.test(ev) || (a.severity === 'Extreme' && /storm|thunder|wind/i.test(ev))
+}
+
 /** Short human label for a code (used in the forecast lists). */
 export function shortLabel(code: number, isDay = true): string {
   const s = sceneFor(code, isDay)
@@ -121,6 +133,7 @@ export function shortLabel(code: number, isDay = true): string {
     rain: code >= 51 && code <= 57 ? 'Drizzle' : code === 66 ? 'Frz rain' : 'Rain',
     heavyrain: 'Downpour',
     storm: 'Storms',
+    severe: 'Severe storm',
     snow: 'Snow',
     heavysnow: 'Heavy snow',
     blizzard: 'Blizzard',

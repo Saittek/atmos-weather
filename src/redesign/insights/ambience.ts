@@ -107,6 +107,11 @@ function build(ac: AudioContext, scene: SceneKey): Layer[] {
         noiseLayer(ac, 'white', [filter(ac, 'highpass', 600), filter(ac, 'lowpass', 7000)], 0.22, 0.2),
         noiseLayer(ac, 'brown', [filter(ac, 'lowpass', 500)], 0.12, 0.3),
       ]
+    case 'severe':
+      return [
+        noiseLayer(ac, 'white', [filter(ac, 'highpass', 500), filter(ac, 'lowpass', 7500)], 0.26, 0.2),
+        noiseLayer(ac, 'brown', [filter(ac, 'lowpass', 300)], 0.2, 0.4),
+      ]
     case 'storm':
       return [
         noiseLayer(ac, 'white', [filter(ac, 'highpass', 700), filter(ac, 'lowpass', 6500)], 0.18, 0.3),
@@ -145,7 +150,7 @@ export function playAmbience(scene: SceneKey) {
     current = scene
     if (!onBolt) {
       onBolt = () => {
-        if (ctx && (current === 'storm' || current === 'heavyrain')) thunder(ctx)
+        if (ctx && (current === 'storm' || current === 'severe' || current === 'heavyrain')) thunder(ctx)
       }
       window.addEventListener('sx-lightning', onBolt)
     }

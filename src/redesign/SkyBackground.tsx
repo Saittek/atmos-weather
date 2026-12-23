@@ -237,6 +237,8 @@ export function SkyBackground({
   const [strike, setStrike] = useState<Strike | null>(null)
   const lightningRef = useRef(spec.lightning)
   lightningRef.current = spec.lightning
+  const severeRef = useRef(spec.severe)
+  severeRef.current = spec.severe
 
   // Random lightning strikes every 1.2–5.5 s while the storm scene is up
   useEffect(() => {
@@ -263,7 +265,7 @@ export function SkyBackground({
         window.clearTimeout(t2)
         t2 = window.setTimeout(() => setStrike(null), 650)
         loop()
-      }, 1200 + Math.random() * 4300)
+      }, severeRef.current ? 450 + Math.random() * 1500 : 1200 + Math.random() * 4300)
     }
     loop()
     return () => {
@@ -278,9 +280,10 @@ export function SkyBackground({
 
   const drops = useMemo(() => {
     if (!spec.rain) return []
-    const heavy = spec.rain === 'heavy'
-    const count = Math.round((heavy ? 170 : spec.rain === 'storm' ? 120 : 45) * k)
-    const base = heavy ? 0.36 : spec.rain === 'storm' ? 0.45 : 0.68
+    const sev = spec.rain === 'severe'
+    const heavy = spec.rain === 'heavy' || sev
+    const count = Math.round((sev ? 230 : heavy ? 170 : spec.rain === 'storm' ? 120 : 45) * k)
+    const base = sev ? 0.28 : heavy ? 0.36 : spec.rain === 'storm' ? 0.45 : 0.68
     return Array.from({ length: count }, (_, i): CSSProperties => ({
       left: `${f(rnd(i, 1) * 100)}%`,
       height: `${f((heavy ? 22 : 14) + rnd(i, 2) * (heavy ? 20 : 14), 0)}px`,
@@ -429,6 +432,7 @@ export function SkyBackground({
       {holiday === 'halloween' && (phase === 'night' || phase === 'dusk') && <Bats />}
       {sleigh && <Sleigh />}
       {spec.overcast && <div className={`sx-ceiling is-${spec.cloudTone ?? 'grey'}`} />}
+      {spec.severe && <div className="sx-warnglow" />}
       {deck.map((s, i) => (
         <div key={`d${i}`} className="sx-cloud is-still" style={s}>
           <i />
@@ -447,7 +451,7 @@ export function SkyBackground({
         <div key={i} className="sx-fog" style={s} />
       ))}
       {drops.length > 0 && (
-        <div className="sx-rain">
+        <div className={spec.rain === 'severe' ? 'sx-rain is-severe' : 'sx-rain'}>
           {drops.map((s, i) => (
             <div key={i} className="sx-drop" style={s} />
           ))}

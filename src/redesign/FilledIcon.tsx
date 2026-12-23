@@ -87,6 +87,7 @@ export function FilledIcon({ code, night = false, size = 32 }: { code: number; n
           {s === 'heavysnow' && <><circle cx={14} cy={29.5} r={1.5} /><circle cx={20} cy={29.5} r={1.5} /></>}
         </g></>,
       )
+    case 'severe':
     case 'storm':
       return wrap(
         size,

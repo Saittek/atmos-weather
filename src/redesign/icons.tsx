@@ -66,6 +66,7 @@ export function WxIcon({ code, isDay = true, size = 22 }: { code: number; isDay?
           <path d="M8 18v.01M12 19v.01M16 18v.01M10 21v.01M14 21v.01" stroke="#DCEBFF" strokeWidth={2.6} />
         </>,
       )
+    case 'severe':
     case 'storm':
       return svg(
         size,

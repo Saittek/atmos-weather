@@ -18,7 +18,7 @@ import {
 } from '../utils/format'
 import { SkyBackground } from './SkyBackground'
 import { BigTemp } from './BigTemp'
-import { sceneFor, withWind, shortLabel, type SceneKey } from './scene'
+import { sceneFor, withWind, isSevereWarning, shortLabel, type SceneKey } from './scene'
 import { Icon, WxIcon } from './icons'
 import { FilledIcon, PopIcon } from './FilledIcon'
 import { TabBar } from './TabBar'
@@ -480,7 +480,7 @@ export function HomePage() {
     return {
       code,
       isDay,
-      scene: withWind(sceneFor(code, isDay), c.wind_speed_10m, c.wind_gusts_10m),
+      scene: activeAlerts.some(isSevereWarning) ? ('severe' as SceneKey) : withWind(sceneFor(code, isDay), c.wind_speed_10m, c.wind_gusts_10m),
       label: getWeatherInfo(code, isDay).label,
       temp: c.temperature_2m,
       feels: c.apparent_temperature,
@@ -495,7 +495,7 @@ export function HomePage() {
       hours,
       wet,
     }
-  }, [weather, air, units])
+  }, [weather, air, units, activeAlerts])
 
   // Tapping a day opens its details and paints that day's sky behind them
   const [dayIdx, setDayIdx] = useState<number | null>(null)
@@ -545,7 +545,7 @@ export function HomePage() {
   const effectsOn = fx.skyEffects && !preview
   const heat = effectsOn && (shownTemp >= 30 || (!scrubHour && feelsNow >= 32))
   const frost = effectsOn && !scrubHour && feelsNow <= -20 ? 0.45 + Math.min(0.55, (-20 - feelsNow) / 25) : 0
-  const wetGlass = effectsOn && (scene === 'rain' || scene === 'heavyrain' || scene === 'storm')
+  const wetGlass = effectsOn && (scene === 'rain' || scene === 'heavyrain' || scene === 'storm' || scene === 'severe')
   const holiday = weather && view && !preview ? holidayAt(weather, nowMs, location?.country_code, phase === 'night' || phase === 'dusk') : null
   const seasonEvent = weather ? seasonEventToday(weather, nowMs) : null
   const golden = weather && view && view.code <= 2 && !scrubHour ? goldenHourNote(weather, nowMs) : null
