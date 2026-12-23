@@ -46,9 +46,12 @@ function readPrefs(): { units: Units; last: LocationResult | null } {
   }
 }
 
+/** A saved spot with no place name (just "53.13, -108.29") reads as "Your location" */
+const isCoords = (n: string) => /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(n.trim())
+
 const toPlace = (l: LocationResult): Place => ({
-  name: l.name,
-  label: [l.name, l.admin1].filter(Boolean).join(', '),
+  name: isCoords(l.name) ? 'Your location' : l.name,
+  label: isCoords(l.name) ? 'Your location' : [l.name, l.admin1].filter(Boolean).join(', '),
   lat: l.latitude,
   lon: l.longitude,
 })

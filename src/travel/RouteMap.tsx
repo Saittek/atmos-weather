@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import '../lib/maplibreWorker'
 import { COND_COLOUR, DARK_COLOUR, cumulative, type DriveRoute, type TripPlan } from './trip'
 
 const STYLE = 'https://tiles.openfreemap.org/styles/dark'
