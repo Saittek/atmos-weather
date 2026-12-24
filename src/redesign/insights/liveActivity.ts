@@ -21,8 +21,40 @@ interface PrecipActivityPlugin {
   endPrecipActivity(): Promise<void>
 }
 
+type PrecipActivity = Parameters<PrecipActivityPlugin['startPrecipActivity']>[0]
+
 const Native = registerPlugin<PrecipActivityPlugin>('SolaraWidget')
-let lastKey = ''
+/**
+ * What the Lock Screen shows: '' for nothing, null when we don't know. A countdown outlives the app,
+ * so a fresh launch may find one that is still up for the last place.
+ */
+let shown: string | null = null
+let wanted: { key: string; opts: PrecipActivity } | null = null
+let queue: Promise<void> = Promise.resolve()
+
+/** Native calls run one at a time, and only the newest request counts, so a slow call for the last place can't win */
+function show(next: { key: string; opts: PrecipActivity } | null): Promise<void> {
+  wanted = next
+  queue = queue.then(async () => {
+    const target = wanted
+    const key = target?.key ?? ''
+    if (key === shown) return
+    try {
+      if (!target) await Native.endPrecipActivity()
+      else if (!(await Native.startPrecipActivity(target.opts)).ok) return
+      shown = key
+    } catch {
+      /* older app build without the native part, or Live Activities turned off */
+    }
+  })
+  return queue
+}
+
+/** Take the countdown down (the setting was turned off) */
+export async function endPrecipActivity() {
+  if (!isNativeApp() || !isIOS()) return
+  await show(null)
+}
 
 /** Start, update or end the countdown from the latest forecast */
 export async function syncPrecipActivity(w: WeatherData, loc: LocationResult, units: Units) {
@@ -59,27 +91,20 @@ export async function syncPrecipActivity(w: WeatherData, loc: LocationResult, un
 
   // Only show when it starts within 90 minutes and hasn't been going for long
   const soon = startMs != null && startMs - now <= 90 * 60_000 && (endMs ?? Infinity) > now
-  try {
-    if (!soon) {
-      if (lastKey) await Native.endPrecipActivity()
-      lastKey = ''
-      return
-    }
-    const word = kind === 'snow' ? 'Snow' : kind === 'mix' ? 'Freezing rain' : 'Rain'
-    const started = startMs! <= now
-    const tempTxt = at ? `${Math.round(units === 'imperial' ? (at.temp * 9) / 5 + 32 : at.temp)}°` : ''
-    const key = `${loc.latitude.toFixed(2)}|${kind}|${Math.round(startMs! / 300_000)}|${Math.round((endMs ?? 0) / 300_000)}`
-    if (key === lastKey) return
-    lastKey = key
-    await Native.startPrecipActivity({
+  if (!soon) return show(null)
+  const word = kind === 'snow' ? 'Snow' : kind === 'mix' ? 'Freezing rain' : 'Rain'
+  const started = startMs! <= now
+  const tempTxt = at ? `${Math.round(units === 'imperial' ? (at.temp * 9) / 5 + 32 : at.temp)}°` : ''
+  await show({
+    // Not the temperature: a one-degree change shouldn't bring back a countdown that was swiped away
+    key: `${loc.name}|${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}|${kind}|${Math.round(startMs! / 300_000)}|${Math.round((endMs ?? 0) / 300_000)}`,
+    opts: {
       kind,
       place: loc.name,
       startsAt: startMs!,
       endsAt: endMs ?? startMs! + 2 * 3600_000,
-      headline: started ? `${word} in ${loc.name}` : `${word} starting soon`,
+      headline: started ? `${word} in ${loc.name}` : `${word} soon in ${loc.name}`,
       detail: `${tempTxt}${endMs ? ` · until about ${new Date(endMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}`,
-    })
-  } catch {
-    /* older app build without the native part, or Live Activities turned off */
-  }
+    },
+  })
 }

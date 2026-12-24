@@ -22,6 +22,8 @@ import type {
 import type { Units } from '../utils/format'
 import { getCurrentPosition } from '../lib/native'
 import { publishNativeWidgetSnapshot } from '../lib/nativeWidget'
+import { useExtras } from '../redesign/insights/extras'
+import { endPrecipActivity, syncPrecipActivity } from '../redesign/insights/liveActivity'
 import { isSevereWarning } from '../redesign/scene'
 import { loadOfflineBundle, offlineAgeLabel, saveOfflineBundle } from '../utils/offlineCache'
 import { filterActiveAlerts } from '../utils/activeAlerts'
@@ -917,6 +919,13 @@ export function useWeather() {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [location])
+
+  // Lock Screen / Dynamic Island countdown follows the place on screen, whichever page changed it
+  const [{ liveActivity }] = useExtras()
+  useEffect(() => {
+    if (!liveActivity) void endPrecipActivity()
+    else if (weather && location) void syncPrecipActivity(weather, location, prefs.units)
+  }, [weather, location, prefs.units, liveActivity])
 
   // Re-publish Home Screen widget when returning to the native app
   useEffect(() => {

@@ -129,8 +129,16 @@ public class SolaraWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
             )
             let content = ActivityContent(state: state, staleDate: endsAt.addingTimeInterval(15 * 60))
             Task {
-                if let current = Activity<SolaraPrecipAttributes>.activities.first {
+                // One that has ended can stay listed for a while, and updating it shows nothing
+                let live = Activity<SolaraPrecipAttributes>.activities.filter {
+                    $0.activityState == .active || $0.activityState == .stale
+                }
+                if let current = live.first {
                     await current.update(content)
+                    // Only one countdown at a time, so none is left behind for another place
+                    for extra in live.dropFirst() {
+                        await extra.end(nil, dismissalPolicy: .immediate)
+                    }
                 } else {
                     do {
                         _ = try Activity.request(

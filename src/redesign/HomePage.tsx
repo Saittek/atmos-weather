@@ -41,7 +41,6 @@ import { useExtras, readExtras } from './insights/extras'
 import { planExtraNotifications } from './insights/notify'
 import { playAmbience, stopAmbience } from './insights/ambience'
 import { shareSky } from './insights/shareCard'
-import { syncPrecipActivity } from './insights/liveActivity'
 import { isNativeApp, lightHaptic } from '../lib/native'
 import { useThreatProximity } from '../hooks/useThreatProximity'
 import { useRainWatch } from '../hooks/useRainWatch'
@@ -568,7 +567,7 @@ export function HomePage() {
     quietHours: { quietHoursEnabled: w.quietHoursEnabled, quietStart: w.quietStart, quietEnd: w.quietEnd },
   })
 
-  // Extras: insights data, notifications, sounds, haptics, Lock Screen countdown
+  // Extras: insights data, notifications, sounds, haptics
   const smart = useSmartData(weather ?? null, location ?? null, units)
   const auroraLevel: 'none' | 'faint' | 'bright' =
     !effectsOn || !smart.aurora ? 'none' : smart.aurora.level === 'great' || smart.aurora.level === 'good' ? 'bright' : smart.aurora.level === 'possible' ? 'faint' : 'none'
@@ -581,8 +580,7 @@ export function HomePage() {
   useEffect(() => {
     if (!weather || !location) return
     void planExtraNotifications({ w: weather, loc: location, extras: readExtras(), fmt: fmtT, aurora: smart.aurora })
-    if (extras.liveActivity) void syncPrecipActivity(weather, location, units)
-  }, [weather, location, smart.aurora, extras.morningNote, extras.plugAlerts, extras.auroraAlerts, extras.goldenHour, extras.liveActivity, fmtT, units])
+  }, [weather, location, smart.aurora, extras.morningNote, extras.plugAlerts, extras.auroraAlerts, extras.goldenHour, fmtT])
   useEffect(() => {
     if (!extras.sounds) return
     playAmbience(scene)
